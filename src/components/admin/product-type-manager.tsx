@@ -22,7 +22,7 @@ export function ProductTypeManager({ productTypes }: { productTypes: ProductType
     if (!editing) return;
     startTransition(async () => {
       const result = await updateProductTypeAction(editing);
-      if (!result.ok) return toast.error(result.error ?? "Erro ao atualizar tipo.");
+      if (!result.ok) { toast.error(result.error ?? "Erro ao atualizar tipo."); return; }
       toast.success("Tipo de produto atualizado."); setEditing(null); router.refresh();
     });
   }
@@ -30,7 +30,7 @@ export function ProductTypeManager({ productTypes }: { productTypes: ProductType
     if (!window.confirm(`Excluir o tipo de produto "${item.name}"?`)) return;
     startTransition(async () => {
       const result = await deleteProductTypeAction(item.id);
-      if (!result.ok) return toast.error(result.error ?? "Erro ao excluir tipo.");
+      if (!result.ok) { toast.error(result.error ?? "Erro ao excluir tipo."); return; }
       toast.success("Tipo de produto excluído."); router.refresh();
     });
   }
