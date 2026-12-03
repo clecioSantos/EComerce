@@ -46,7 +46,7 @@ export const listCategories = cache(async (): Promise<CategoryLike[]> => {
 export async function listAllCategories(): Promise<CategoryLike[]> {
   return prisma.category.findMany({
     orderBy: [{ position: "asc" }, { name: "asc" }],
-    select: { id: true, name: true, slug: true, parentId: true, position: true },
+    select: { id: true, name: true, slug: true, parentId: true, position: true, isActive: true },
   });
 }
 
