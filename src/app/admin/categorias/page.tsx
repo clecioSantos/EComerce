@@ -4,8 +4,8 @@ import { buildCategoryTree, type CategoryNode, type CategoryLike } from "@/modul
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Categorias" };
-interface FlatCategory extends CategoryLike { depth: number }
-function flatten(nodes: CategoryNode<CategoryLike>[], depth = 0): FlatCategory[] {
+interface FlatCategory extends CategoryLike { depth: number; isActive: boolean }
+function flatten(nodes: CategoryNode<CategoryLike & { isActive: boolean }>[], depth = 0): FlatCategory[] {
   return nodes.flatMap((node) => [{ ...node.category, depth }, ...flatten(node.children, depth + 1)]);
 }
 export default async function AdminCategoriesPage() {
