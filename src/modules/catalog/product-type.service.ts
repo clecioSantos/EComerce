@@ -172,3 +172,28 @@ export async function createAttribute(input: CreateAttributeInput) {
     include: { values: true },
   });
 }
+
+
+export async function updateProductType(
+  id: string,
+  input: { name: string; description?: string | null; icon?: string | null; isActive: boolean },
+) {
+  if (!(await prisma.productType.findUnique({ where: { id }, select: { id: true } }))) throw new Error("Tipo de produto não encontrado.");
+  const base = slugify(input.name);
+  let slug = base;
+  let suffix = 2;
+  while (await prisma.productType.findFirst({ where: { slug, NOT: { id } }, select: { id: true } })) slug = `${base}-${suffix++}`;
+  return prisma.productType.update({ where: { id }, data: {
+    name: input.name, slug, description: input.description ?? null, icon: input.icon ?? null, isActive: input.isActive,
+  }, include: productTypeInclude });
+}
+
+export async function deleteProductType(id: string) {
+  const [productType, products] = await Promise.all([
+    prisma.productType.findUnique({ where: { id }, select: { id: true } }),
+    prisma.product.count({ where: { productTypeId: id } }),
+  ]);
+  if (!productType) throw new Error("Tipo de produto não encontrado.");
+  if (products) throw new Error("Este tipo está associado a produtos. Altere o tipo dos produtos antes de excluí-lo.");
+  await prisma.productType.delete({ where: { id } });
+}

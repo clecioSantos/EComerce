@@ -9,6 +9,7 @@ import { slugify } from "@/lib/slug";
 import {
   buildCategoryTree,
   getAncestors,
+  getDescendantIds,
   type CategoryLike,
   type CategoryNode,
 } from "./tree";
@@ -41,6 +42,13 @@ export const listCategories = cache(async (): Promise<CategoryLike[]> => {
   });
   return categories;
 });
+
+export async function listAllCategories(): Promise<CategoryLike[]> {
+  return prisma.category.findMany({
+    orderBy: [{ position: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, slug: true, parentId: true, position: true },
+  });
+}
 
 export const getCategoryTree = cache(
   async (): Promise<CategoryNode<CategoryLike>[]> =>
@@ -93,4 +101,35 @@ export async function createCategory(input: CreateCategoryInput) {
       isActive: input.isActive,
     },
   });
+}
+
+
+export const updateCategorySchema = createCategorySchema.extend({ id: z.string().min(1) });
+
+export async function updateCategory(input: z.infer<typeof updateCategorySchema>) {
+  const { id, ...data } = input;
+  if (!(await prisma.category.findUnique({ where: { id }, select: { id: true } }))) throw new Error("Categoria não encontrada.");
+  if (data.parentId === id) throw new Error("Uma categoria não pode ser pai dela mesma.");
+  if (data.parentId) {
+    const all = await prisma.category.findMany({ select: { id: true, name: true, slug: true, parentId: true, position: true } });
+    if (getDescendantIds(all, id).includes(data.parentId)) throw new Error("Não é possível mover uma categoria para dentro de uma de suas subcategorias.");
+    if (!(await prisma.category.findUnique({ where: { id: data.parentId }, select: { id: true } }))) throw new Error("Categoria pai não encontrada.");
+  }
+  const base = slugify(data.slug || data.name);
+  let slug = base;
+  let suffix = 2;
+  while (await prisma.category.findFirst({ where: { slug, NOT: { id } }, select: { id: true } })) slug = `${base}-${suffix++}`;
+  return prisma.category.update({ where: { id }, data: {
+    name: data.name, slug, parentId: data.parentId ?? null, position: data.position, isActive: data.isActive,
+  } });
+}
+
+export async function deleteCategory(id: string) {
+  const [category, promotions] = await Promise.all([
+    prisma.category.findUnique({ where: { id }, select: { id: true } }),
+    prisma.promotion.count({ where: { categoryId: id } }),
+  ]);
+  if (!category) throw new Error("Categoria não encontrada.");
+  if (promotions) throw new Error("Esta categoria está vinculada a uma promoção. Altere a promoção antes de excluir.");
+  await prisma.category.delete({ where: { id } });
 }
