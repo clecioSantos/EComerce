@@ -50,7 +50,7 @@ export function AttributeForm({ productTypes, attributes }: { productTypes: Prod
       const result = await updateAttributeAction({
         ...editing, values: editing.values.split(",").map((value) => value.trim()).filter(Boolean),
       });
-      if (!result.ok) return toast.error(result.error ?? "Erro ao atualizar atributo.");
+      if (!result.ok) { toast.error(result.error ?? "Erro ao atualizar atributo."); return; }
       toast.success("Atributo atualizado."); setEditing(null); router.refresh();
     });
   }
@@ -58,7 +58,7 @@ export function AttributeForm({ productTypes, attributes }: { productTypes: Prod
     if (!window.confirm(`Excluir o atributo "${item.name}"?`)) return;
     startTransition(async () => {
       const result = await deleteAttributeAction(item.id);
-      if (!result.ok) return toast.error(result.error ?? "Erro ao excluir atributo.");
+      if (!result.ok) { toast.error(result.error ?? "Erro ao excluir atributo."); return; }
       toast.success("Atributo excluído."); if (editing?.id === item.id) setEditing(null); router.refresh();
     });
   }
@@ -70,7 +70,7 @@ export function AttributeForm({ productTypes, attributes }: { productTypes: Prod
         position: 0, metadata: null,
         values: values.split(",").map((value) => value.trim()).filter(Boolean).map((value, index) => ({ value, slug: undefined, position: index, metadata: null })),
       });
-      if (!result.ok) return toast.error(result.error ?? "Erro ao criar atributo.");
+      if (!result.ok) { toast.error(result.error ?? "Erro ao criar atributo."); return; }
       toast.success("Atributo criado."); setName(""); setValues(""); router.refresh();
     });
   }
