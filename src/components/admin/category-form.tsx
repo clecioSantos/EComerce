@@ -22,7 +22,7 @@ export function CategoryForm({ categories }: { categories: AdminCategory[] }) {
   function create() {
     startTransition(async () => {
       const result = await createCategoryAction({ name, parentId: parentId === "none" ? null : parentId });
-      if (!result.ok) return toast.error(result.error ?? "Erro ao criar categoria.");
+      if (!result.ok) { toast.error(result.error ?? "Erro ao criar categoria."); return; }
       toast.success("Categoria criada."); setName(""); setParentId("none"); router.refresh();
     });
   }
@@ -33,7 +33,7 @@ export function CategoryForm({ categories }: { categories: AdminCategory[] }) {
     if (!editing) return;
     startTransition(async () => {
       const result = await updateCategoryAction({ id: editing.id, name: editName, parentId: editParentId === "none" ? null : editParentId, position: editing.position, isActive: editing.isActive });
-      if (!result.ok) return toast.error(result.error ?? "Erro ao atualizar categoria.");
+      if (!result.ok) { toast.error(result.error ?? "Erro ao atualizar categoria."); return; }
       toast.success("Categoria atualizada."); setEditing(null); router.refresh();
     });
   }
@@ -41,7 +41,7 @@ export function CategoryForm({ categories }: { categories: AdminCategory[] }) {
     if (!window.confirm(`Excluir a categoria "${category.name}"? Produtos ficarão sem categoria e subcategorias virarão categorias raiz.`)) return;
     startTransition(async () => {
       const result = await deleteCategoryAction(category.id);
-      if (!result.ok) return toast.error(result.error ?? "Erro ao excluir categoria.");
+      if (!result.ok) { toast.error(result.error ?? "Erro ao excluir categoria."); return; }
       toast.success("Categoria excluída."); if (editing?.id === category.id) setEditing(null); router.refresh();
     });
   }
