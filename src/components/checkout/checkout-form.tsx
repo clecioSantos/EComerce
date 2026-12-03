@@ -690,7 +690,7 @@ export function CheckoutForm({
             }}
           >
             <SelectTrigger className="w-full sm:w-72">
-              <SelectValue>{(value) => ({ PIX: "PIX", CREDIT_CARD: "Cartão de crédito", BOLETO: "Boleto" }[String(value)] ?? "Selecione")}</SelectValue>
+              <SelectValue>{(value) => (({ PIX: "PIX", CREDIT_CARD: "Cartão de crédito", BOLETO: "Boleto" } as Record<string, string>)[String(value)] ?? "Selecione")}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="PIX">PIX</SelectItem>
