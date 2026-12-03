@@ -244,7 +244,7 @@ export function ProductForm({
               }}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Selecione" />
+                <SelectValue placeholder="Selecione">{(value) => productTypes.find((type) => type.id === value)?.name ?? "Selecione"}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {productTypes.map((type) => (
@@ -265,7 +265,7 @@ export function ProductForm({
               }}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Sem categoria" />
+                <SelectValue placeholder="Sem categoria">{(value) => value === "none" ? "Sem categoria" : categories.find((category) => category.id === value)?.name ?? "Sem categoria"}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Sem categoria</SelectItem>
@@ -377,7 +377,7 @@ export function ProductForm({
                   }}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Selecione" />
+                    <SelectValue placeholder="Selecione">{(value) => value === "none" ? "Não informar" : attribute.values.find((item) => item.id === value)?.value ?? "Selecione"}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Não informar</SelectItem>
