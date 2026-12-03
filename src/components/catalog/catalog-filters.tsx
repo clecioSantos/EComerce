@@ -91,7 +91,7 @@ export function CatalogFilters({ facets }: { facets: CatalogFacets }) {
           }}
         >
           <SelectTrigger className="min-h-11 w-full" aria-label="Ordenar por">
-            <SelectValue />
+            <SelectValue>{(value) => SORT_OPTIONS.find((option) => option.value === value)?.label ?? "Relevância"}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {SORT_OPTIONS.map((option) => (
