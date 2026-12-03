@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { Pencil, Trash2 } from "lucide-react";
 
 import {
   createPromotionAction,
@@ -481,12 +482,13 @@ export function PromotionManager({
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-1">
-                    <Button size="sm" variant="ghost" onClick={() => openEdit(promotion)}>
+                    <Button type="button" size="sm" variant="outline" className="gap-2" onClick={() => openEdit(promotion)}>
+                      <Pencil className="size-4" />
                       Editar
                     </Button>
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                       onClick={() => toggleActive(promotion)}
                       disabled={pending}
                     >
@@ -494,10 +496,11 @@ export function PromotionManager({
                     </Button>
                     <Button
                       size="sm"
-                      variant="ghost"
-                      className="text-destructive"
+                      variant="destructive"
+                      className="gap-2"
                       onClick={() => setDeleting(promotion)}
                     >
+                      <Trash2 className="size-4" />
                       Excluir
                     </Button>
                   </div>
