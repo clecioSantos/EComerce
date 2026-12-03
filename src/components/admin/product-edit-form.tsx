@@ -169,7 +169,7 @@ export function ProductEditForm({
               }}
             >
               <SelectTrigger>
-                <SelectValue />
+                <SelectValue>{(value) => STATUS_OPTIONS.find((option) => option.value === value)?.label ?? "Selecione"}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {STATUS_OPTIONS.map((option) => (
