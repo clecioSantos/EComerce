@@ -7,6 +7,8 @@ import type { OrderStatus } from "@/generated/prisma/enums";
 import { requireAdmin } from "@/lib/auth/dal";
 import {
   createAttribute,
+  updateAttribute,
+  deleteAttribute,
   createProductType,
   updateProductType,
   deleteProductType,
@@ -39,6 +41,8 @@ import {
 } from "@/modules/products/product.service";
 import {
   createCoupon,
+  updateCoupon,
+  deleteCoupon,
   createPromotion,
   deletePromotion,
   updatePromotion,
@@ -221,6 +225,30 @@ export async function createAttributeAction(input: unknown): Promise<AdminAction
   }
 }
 
+export async function updateAttributeAction(input: unknown): Promise<AdminActionResult> {
+  const denied = await guard(); if (denied) return { ok: false, error: denied };
+  try {
+    const parsed = z.object({
+      id: z.string().min(1), productTypeId: z.string().min(1), name: z.string().min(1).max(80),
+      type: z.enum(["TEXT","NUMBER","BOOLEAN","SELECT","MULTI_SELECT","DATE","COLOR","RANGE","DIMENSION"]),
+      isRequired: z.boolean(), allowMultiple: z.boolean(), isFilterable: z.boolean(),
+      isVariantDefining: z.boolean(), values: z.array(z.string().min(1).max(120)),
+    }).parse(input);
+    await updateAttribute(parsed.id, parsed);
+    revalidatePath("/admin/atributos"); revalidatePath("/admin/produtos"); revalidatePath("/produtos");
+    return { ok: true, id: parsed.id };
+  } catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Erro ao atualizar atributo." }; }
+}
+
+export async function deleteAttributeAction(id: string): Promise<AdminActionResult> {
+  const denied = await guard(); if (denied) return { ok: false, error: denied };
+  try {
+    await deleteAttribute(z.string().min(1).parse(id));
+    revalidatePath("/admin/atributos"); revalidatePath("/admin/produtos"); revalidatePath("/produtos");
+    return { ok: true };
+  } catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Erro ao excluir atributo." }; }
+}
+
 export async function createCouponAction(input: unknown): Promise<AdminActionResult> {
   const denied = await guard();
   if (denied) return { ok: false, error: denied };
@@ -235,6 +263,27 @@ export async function createCouponAction(input: unknown): Promise<AdminActionRes
       error: error instanceof Error ? error.message : "Erro ao criar cupom.",
     };
   }
+}
+
+export async function updateCouponAction(input: unknown): Promise<AdminActionResult> {
+  const denied = await guard(); if (denied) return { ok: false, error: denied };
+  try {
+    const { id, ...data } = (input ?? {}) as Record<string, unknown>;
+    const couponId = z.string().min(1).parse(id);
+    const parsed = createCouponSchema.parse(data);
+    await updateCoupon(couponId, parsed);
+    revalidatePromotions();
+    return { ok: true, id: couponId };
+  } catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Erro ao atualizar cupom." }; }
+}
+
+export async function deleteCouponAction(id: string): Promise<AdminActionResult> {
+  const denied = await guard(); if (denied) return { ok: false, error: denied };
+  try {
+    await deleteCoupon(z.string().min(1).parse(id));
+    revalidatePromotions();
+    return { ok: true };
+  } catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Erro ao excluir cupom." }; }
 }
 
 function revalidatePromotions() {
