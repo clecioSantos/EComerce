@@ -546,6 +546,10 @@ npm run db:generate
 
 ### 7. Hostinger
 
+Para configurar o upload e a exclusão automática de fotos de produtos, veja
+[Imagens de produtos na hospedagem](docs/product-images.md). Em produção, defina
+`PRODUCT_IMAGES_DIR` com uma pasta persistente fora do diretório substituído pelo deploy.
+
 Defina as mesmas variáveis em **hPanel → Node.js → Environment Variables** e
 rode `npm install` (o `postinstall` gera o Prisma Client) + `npm run build`.
 Aplique as migrations apontando para o Supabase com `npm run db:deploy`

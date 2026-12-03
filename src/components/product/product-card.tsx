@@ -1,3 +1,4 @@
+import { productImageFilename } from "@/lib/product-image-path";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -18,6 +19,7 @@ export function ProductCard({ product }: { product: ProductSummaryDTO }) {
         {product.image ? (
           <Image
             src={product.image}
+            unoptimized={Boolean(productImageFilename(product.image))}
             alt={product.name}
             fill
             sizes="(max-width: 768px) 50vw, 25vw"

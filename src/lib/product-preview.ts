@@ -3,6 +3,8 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { storefrontOrigin } from "./product-metadata";
+import { productImageFilename } from "./product-image-path";
+import { readProductImage } from "./product-image-storage";
 
 const MAX_INPUT = 8 * 1024 * 1024;
 // Fixed providers already used by the storefront. Never accept a hostname from a request.
@@ -44,6 +46,7 @@ export function previewSource(value: string): URL {
 async function sourceBytes(source: string): Promise<Buffer> {
   let url = previewSource(source);
   if (url.origin === storefrontOrigin().origin) {
+    if (productImageFilename(url.pathname)) return readProductImage(url.pathname);
     // Read only actual raster files inside public, including symlink containment checks.
     const root = await realpath(path.resolve("public"));
     const file = await realpath(

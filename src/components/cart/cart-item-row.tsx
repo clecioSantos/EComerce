@@ -1,5 +1,6 @@
 "use client";
 
+import { productImageFilename } from "@/lib/product-image-path";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -9,10 +10,7 @@ import { toast } from "sonner";
 
 import { Price } from "@/components/shared/price";
 import { Button } from "@/components/ui/button";
-import {
-  removeCartItemAction,
-  updateCartItemAction,
-} from "@/modules/cart/cart.actions";
+import { removeCartItemAction, updateCartItemAction } from "@/modules/cart/cart.actions";
 import type { CartItemDTO } from "@/modules/cart/types";
 
 export function CartItemRow({ item }: { item: CartItemDTO }) {
@@ -44,7 +42,14 @@ export function CartItemRow({ item }: { item: CartItemDTO }) {
         className="bg-muted relative size-20 shrink-0 overflow-hidden rounded-md"
       >
         {item.image ? (
-          <Image src={item.image} alt={item.productName} fill className="object-cover" sizes="80px" />
+          <Image
+            src={item.image}
+            unoptimized={Boolean(productImageFilename(item.image))}
+            alt={item.productName}
+            fill
+            className="object-cover"
+            sizes="80px"
+          />
         ) : null}
       </Link>
 
