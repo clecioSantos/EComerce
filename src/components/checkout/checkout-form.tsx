@@ -756,7 +756,7 @@ export function CheckoutForm({
                       }}
                     >
                       <SelectTrigger id="card-installments" className="w-full">
-                        <SelectValue />
+                        <SelectValue>{(value) => value == null ? "Selecione" : `${value}x`}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {[1, 2, 3, 4, 5, 6].map((count) => (
@@ -838,7 +838,7 @@ export function CheckoutForm({
                       }}
                     >
                       <SelectTrigger id="card-installments" className="w-full">
-                        <SelectValue />
+                        <SelectValue>{(value) => value == null ? "Selecione" : `${value}x`}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {[1, 2, 3, 4, 5, 6].map((count) => (
