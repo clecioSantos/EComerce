@@ -169,7 +169,7 @@ export function ProductEditForm({
               }}
             >
               <SelectTrigger>
-                <SelectValue />
+                <SelectValue>{(value) => STATUS_OPTIONS.find((option) => option.value === value)?.label ?? "Selecione"}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {STATUS_OPTIONS.map((option) => (
@@ -190,7 +190,7 @@ export function ProductEditForm({
               }}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Sem categoria" />
+                <SelectValue placeholder="Sem categoria">{(value) => value === "none" ? "Sem categoria" : categories.find((category) => category.id === value)?.name ?? "Sem categoria"}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Sem categoria</SelectItem>

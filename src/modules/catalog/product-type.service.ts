@@ -172,3 +172,80 @@ export async function createAttribute(input: CreateAttributeInput) {
     include: { values: true },
   });
 }
+
+
+export async function updateProductType(
+  id: string,
+  input: { name: string; description?: string | null; icon?: string | null; isActive: boolean },
+) {
+  if (!(await prisma.productType.findUnique({ where: { id }, select: { id: true } }))) throw new Error("Tipo de produto não encontrado.");
+  const base = slugify(input.name);
+  let slug = base;
+  let suffix = 2;
+  while (await prisma.productType.findFirst({ where: { slug, NOT: { id } }, select: { id: true } })) slug = `${base}-${suffix++}`;
+  return prisma.productType.update({ where: { id }, data: {
+    name: input.name, slug, description: input.description ?? null, icon: input.icon ?? null, isActive: input.isActive,
+  }, include: productTypeInclude });
+}
+
+export async function deleteProductType(id: string) {
+  const [productType, products] = await Promise.all([
+    prisma.productType.findUnique({ where: { id }, select: { id: true } }),
+    prisma.product.count({ where: { productTypeId: id } }),
+  ]);
+  if (!productType) throw new Error("Tipo de produto não encontrado.");
+  if (products) throw new Error("Este tipo está associado a produtos. Altere o tipo dos produtos antes de excluí-lo.");
+  await prisma.productType.delete({ where: { id } });
+}
+
+
+export async function updateAttribute(
+  id: string,
+  input: {
+    productTypeId: string; name: string; type: CreateAttributeInput["type"];
+    isRequired: boolean; allowMultiple: boolean; isFilterable: boolean;
+    isVariantDefining: boolean; values: string[];
+  },
+) {
+  const currentAttribute = await prisma.productAttribute.findUnique({ where: { id }, include: { values: true } });
+  if (!currentAttribute) throw new Error("Atributo não encontrado.");
+  if (!(await prisma.productType.findUnique({ where: { id: input.productTypeId }, select: { id: true } }))) throw new Error("Tipo de produto não encontrado.");
+  const base = slugify(input.name);
+  let slug = base; let suffix = 2;
+  while (await prisma.productAttribute.findFirst({ where: { productTypeId: input.productTypeId, slug, NOT: { id } }, select: { id: true } })) slug = `${base}-${suffix++}`;
+  const incoming = [...new Set(input.values.map((value) => value.trim()).filter(Boolean))];
+  const removed = currentAttribute.values.filter((item) => !incoming.includes(item.value));
+  for (const item of removed) {
+    const [variantRefs, assignmentRefs] = await Promise.all([
+      prisma.productVariantAttribute.count({ where: { attributeValueId: item.id } }),
+      prisma.productAttributeAssignment.count({ where: { attributeValueId: item.id } }),
+    ]);
+    if (variantRefs || assignmentRefs) throw new Error(`O valor "${item.value}" está sendo usado em produtos e não pode ser removido.`);
+  }
+  const retained = currentAttribute.values.filter((item) => incoming.includes(item.value));
+  return prisma.$transaction(async (tx) => {
+    await tx.productAttribute.update({ where: { id }, data: {
+      productTypeId: input.productTypeId, name: input.name, slug, type: input.type,
+      allowMultiple: input.allowMultiple, isRequired: input.isRequired,
+      isFilterable: input.isFilterable, isVariantDefining: input.isVariantDefining,
+    } });
+    if (removed.length) await tx.productAttributeValue.deleteMany({ where: { id: { in: removed.map((item) => item.id) } } });
+    for (const item of retained) await tx.productAttributeValue.update({ where: { id: item.id }, data: { position: incoming.indexOf(item.value) } });
+    const additions = incoming.filter((value) => !currentAttribute.values.some((item) => item.value === value));
+    if (additions.length) await tx.productAttributeValue.createMany({
+      data: additions.map((value) => ({ attributeId: id, value, slug: slugify(value), position: incoming.indexOf(value) })),
+    });
+    return tx.productAttribute.findUnique({ where: { id }, include: { values: { orderBy: { position: "asc" } } } });
+  });
+}
+
+export async function deleteAttribute(id: string) {
+  const attribute = await prisma.productAttribute.findUnique({ where: { id }, select: { id: true } });
+  if (!attribute) throw new Error("Atributo não encontrado.");
+  const [assignments, variants] = await Promise.all([
+    prisma.productAttributeAssignment.count({ where: { attributeId: id } }),
+    prisma.productVariantAttribute.count({ where: { attributeId: id } }),
+  ]);
+  if (assignments || variants) throw new Error("Este atributo está associado a produtos. Remova ou altere essas associações antes de excluí-lo.");
+  await prisma.productAttribute.delete({ where: { id } });
+}

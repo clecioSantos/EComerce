@@ -209,3 +209,25 @@ export async function consumeCoupon(
     },
   });
 }
+
+
+export async function updateCoupon(id: string, input: CreateCouponInput) {
+  if (!(await prisma.coupon.findUnique({ where: { id }, select: { id: true } }))) throw new Error("Cupom não encontrado.");
+  return prisma.coupon.update({ where: { id }, data: {
+    code: input.code, description: input.description ?? null, type: input.type,
+    value: input.value, minSubtotal: input.minSubtotal ?? null,
+    maxUses: input.maxUses ?? null, maxUsesPerUser: input.maxUsesPerUser ?? null,
+    isActive: input.isActive, startsAt: input.startsAt, endsAt: input.endsAt,
+  } });
+}
+
+export async function deleteCoupon(id: string) {
+  const coupon = await prisma.coupon.findUnique({ where: { id }, select: { id: true } });
+  if (!coupon) throw new Error("Cupom não encontrado.");
+  const [usages, orders] = await Promise.all([
+    prisma.couponUsage.count({ where: { couponId: id } }),
+    prisma.order.count({ where: { couponId: id } }),
+  ]);
+  if (usages || orders) throw new Error("Este cupom já foi utilizado em pedidos e não pode ser excluído. Desative-o para impedir novos usos.");
+  await prisma.coupon.delete({ where: { id } });
+}

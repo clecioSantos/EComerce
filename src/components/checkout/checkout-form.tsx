@@ -690,7 +690,7 @@ export function CheckoutForm({
             }}
           >
             <SelectTrigger className="w-full sm:w-72">
-              <SelectValue />
+              <SelectValue>{(value) => (({ PIX: "PIX", CREDIT_CARD: "Cartão de crédito", BOLETO: "Boleto" } as Record<string, string>)[String(value)] ?? "Selecione")}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="PIX">PIX</SelectItem>
@@ -719,7 +719,7 @@ export function CheckoutForm({
                     }}
                   >
                     <SelectTrigger className="w-full sm:w-96">
-                      <SelectValue />
+                      <SelectValue>{(value) => value === "new" ? "Novo cartão" : (() => { const card = savedCards.find((item) => item.id === value); return card ? `${card.brand ?? "Cartão"} •••• ${card.lastFourDigits}${card.isDefault ? " (padrão)" : ""}` : "Selecione"; })()}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="new">Novo cartão</SelectItem>
@@ -756,7 +756,7 @@ export function CheckoutForm({
                       }}
                     >
                       <SelectTrigger id="card-installments" className="w-full">
-                        <SelectValue />
+                        <SelectValue>{(value) => value == null ? "Selecione" : `${value}x`}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {[1, 2, 3, 4, 5, 6].map((count) => (
@@ -838,7 +838,7 @@ export function CheckoutForm({
                       }}
                     >
                       <SelectTrigger id="card-installments" className="w-full">
-                        <SelectValue />
+                        <SelectValue>{(value) => value == null ? "Selecione" : `${value}x`}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {[1, 2, 3, 4, 5, 6].map((count) => (
