@@ -174,7 +174,7 @@ export function ProductTypeForm() {
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue>{(value) => (({ TEXT: "Texto", NUMBER: "Número", BOOLEAN: "Sim/Não", SELECT: "Seleção única", MULTI_SELECT: "Seleção múltipla", DATE: "Data", COLOR: "Cor", RANGE: "Faixa", DIMENSION: "Dimensão" } as Record<string, string>)[String(value)] ?? String(value ?? "")}</SelectValue>
+                  <SelectValue>{(value) => (({ TEXT: "Texto", NUMBER: "Número", BOOLEAN: "Sim/Não", SELECT: "Seleção única", MULTI_SELECT: "Seleção múltipla", DATE: "Data", COLOR: "Cor", RANGE: "Faixa", DIMENSION: "Dimensão" } as Record<string, string>)[String(value)] ?? String(value ?? ""))}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {ATTRIBUTE_TYPES.map((type) => (
