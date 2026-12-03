@@ -17,11 +17,11 @@ type ProductType = {
 export function ProductTypeManager({ productTypes }: { productTypes: ProductType[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [editing, setEditing] = useState<{ id: string; name: string; description: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; name: string; description: string; icon: string | null; isActive: boolean } | null>(null);
   function save() {
     if (!editing) return;
     startTransition(async () => {
-      const result = await updateProductTypeAction({ ...editing, isActive: true });
+      const result = await updateProductTypeAction(editing);
       if (!result.ok) return toast.error(result.error ?? "Erro ao atualizar tipo.");
       toast.success("Tipo de produto atualizado."); setEditing(null); router.refresh();
     });
@@ -40,7 +40,7 @@ export function ProductTypeManager({ productTypes }: { productTypes: ProductType
         <div className="flex items-start justify-between gap-3">
           <div><h2 className="font-semibold">{item.name}</h2><p className="text-muted-foreground text-xs">/{item.slug}</p>{item.description ? <p className="text-muted-foreground mt-1 text-sm">{item.description}</p> : null}</div>
           <div className="flex gap-1">
-            <Button type="button" variant="outline" size="icon" aria-label={`Editar ${item.name}`} onClick={() => setEditing({ id: item.id, name: item.name, description: item.description ?? "" })}><Pencil className="size-4" /></Button>
+            <Button type="button" variant="outline" size="icon" aria-label={`Editar ${item.name}`} onClick={() => setEditing({ id: item.id, name: item.name, description: item.description ?? "", icon: item.icon, isActive: item.isActive })}><Pencil className="size-4" /></Button>
             <Button type="button" variant="ghost" size="icon" aria-label={`Excluir ${item.name}`} onClick={() => remove(item)}><Trash2 className="size-4" /></Button>
           </div>
         </div>
