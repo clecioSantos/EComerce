@@ -254,7 +254,7 @@ function PromotionForm({
               onValueChange={(value) => update({ categoryId: value ?? "none" })}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Selecione" />
+                <SelectValue placeholder="Selecione">{(value) => value === "none" ? "Selecione" : categories.find((category) => category.id === value)?.name ?? "Selecione"}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Selecione</SelectItem>
@@ -276,7 +276,7 @@ function PromotionForm({
               onValueChange={(value) => update({ productId: value ?? "none" })}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Selecione" />
+                <SelectValue placeholder="Selecione">{(value) => value === "none" ? "Selecione" : products.find((product) => product.id === value)?.name ?? "Selecione"}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Selecione</SelectItem>
