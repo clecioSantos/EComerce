@@ -58,7 +58,7 @@ export function CouponForm({ coupons }: { coupons: Coupon[] }) {
     if (draft.code.trim().length < 3) return toast.error("Informe um código com ao menos 3 caracteres.");
     startTransition(async () => {
       const result = editing ? await updateCouponAction({ id: draft.id, ...payload() }) : await createCouponAction(payload());
-      if (!result.ok) return toast.error(result.error ?? "Não foi possível salvar o cupom.");
+      if (!result.ok) { toast.error(result.error ?? "Não foi possível salvar o cupom."); return; }
       toast.success(editing ? "Cupom atualizado." : "Cupom criado."); setDraft(emptyDraft()); router.refresh();
     });
   }
@@ -66,7 +66,7 @@ export function CouponForm({ coupons }: { coupons: Coupon[] }) {
     if (!window.confirm(`Excluir o cupom "${item.code}"?`)) return;
     startTransition(async () => {
       const result = await deleteCouponAction(item.id);
-      if (!result.ok) return toast.error(result.error ?? "Erro ao excluir cupom.");
+      if (!result.ok) { toast.error(result.error ?? "Erro ao excluir cupom."); return; }
       toast.success("Cupom excluído."); if (draft.id === item.id) setDraft(emptyDraft()); router.refresh();
     });
   }
