@@ -10,7 +10,7 @@ function flatten(nodes: CategoryNode<CategoryLike>[], depth = 0): FlatCategory[]
 }
 export default async function AdminCategoriesPage() {
   const flat = flatten(buildCategoryTree(await listAllCategories()));
-  const categories = flat.map(({ id, name, slug, parentId, position, depth }) => ({ id, name, slug, parentId, position, depth }));
+  const categories = flat.map(({ id, name, slug, parentId, position, depth, isActive }) => ({ id, name, slug, parentId, position, depth, isActive }));
   return <div className="space-y-6">
     <div><h1 className="text-2xl font-bold tracking-tight">Categorias</h1><p className="text-muted-foreground text-sm">Gerencie as categorias e sua hierarquia.</p></div>
     <CategoryForm categories={categories} />
