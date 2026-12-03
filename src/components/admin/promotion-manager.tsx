@@ -200,7 +200,7 @@ function PromotionForm({
             onValueChange={(value) => update({ type: value as PromotionDTO["type"] })}
           >
             <SelectTrigger>
-              <SelectValue />
+              <SelectValue>{(value) => TYPE_LABELS[value as PromotionDTO["type"]] ?? "Selecione"}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {Object.entries(TYPE_LABELS).map(([value, label]) => (
@@ -234,7 +234,7 @@ function PromotionForm({
             onValueChange={(value) => update({ scope: value as PromotionDTO["scope"] })}
           >
             <SelectTrigger>
-              <SelectValue />
+              <SelectValue>{(value) => SCOPE_LABELS[value as PromotionDTO["scope"]] ?? "Selecione"}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {Object.entries(SCOPE_LABELS).map(([value, label]) => (
