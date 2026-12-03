@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createCategoryAction, updateCategoryAction, deleteCategoryAction } from "@/modules/admin/admin.actions";
 
-interface AdminCategory { id: string; name: string; slug: string; parentId: string | null; position: number; depth: number }
+interface AdminCategory { id: string; name: string; slug: string; parentId: string | null; position: number; depth: number; isActive: boolean }
 export function CategoryForm({ categories }: { categories: AdminCategory[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -32,7 +32,7 @@ export function CategoryForm({ categories }: { categories: AdminCategory[] }) {
   function saveEdit() {
     if (!editing) return;
     startTransition(async () => {
-      const result = await updateCategoryAction({ id: editing.id, name: editName, parentId: editParentId === "none" ? null : editParentId, position: editing.position, isActive: true });
+      const result = await updateCategoryAction({ id: editing.id, name: editName, parentId: editParentId === "none" ? null : editParentId, position: editing.position, isActive: editing.isActive });
       if (!result.ok) return toast.error(result.error ?? "Erro ao atualizar categoria.");
       toast.success("Categoria atualizada."); setEditing(null); router.refresh();
     });
