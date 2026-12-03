@@ -43,7 +43,7 @@ export function ProductStatusSelect({
   return (
     <Select value={status} onValueChange={handleChange} disabled={pending}>
       <SelectTrigger className="h-8 w-32">
-        <SelectValue />
+        <SelectValue>{(value) => ({ DRAFT: "Rascunho", ACTIVE: "Ativo", ARCHIVED: "Arquivado" }[String(value)] ?? "Selecione")}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="DRAFT">Rascunho</SelectItem>
