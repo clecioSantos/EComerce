@@ -72,7 +72,7 @@ export function ProductGallery({
               fill
               sizes="(max-width: 1024px) 100vw, 50vw"
               loading="eager"
-              className="object-cover"
+              className="object-contain"
             />
             <span className="bg-background/95 absolute right-4 bottom-4 flex items-center gap-2 px-3 py-2 text-sm">
               <ZoomIn className="size-4" /> Ampliar
@@ -136,7 +136,7 @@ export function ProductGallery({
                   alt=""
                   fill
                   sizes="80px"
-                  className="object-cover"
+                  className="object-contain"
                 />
               </button>
             ))}

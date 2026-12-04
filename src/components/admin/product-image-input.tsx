@@ -37,7 +37,7 @@ export function ProductImageInput({
           width={160}
           height={160}
           unoptimized
-          className="h-40 w-40 rounded-md border object-contain"
+          className="bg-muted h-40 w-40 rounded-md border object-contain"
         />
       ) : null}
       <Input

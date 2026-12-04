@@ -47,7 +47,7 @@ export function CartItemRow({ item }: { item: CartItemDTO }) {
             unoptimized={Boolean(productImageFilename(item.image))}
             alt={item.productName}
             fill
-            className="object-cover"
+            className="object-contain"
             sizes="80px"
           />
         ) : null}
