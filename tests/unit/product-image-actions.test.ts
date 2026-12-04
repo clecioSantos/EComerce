@@ -10,7 +10,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ requireAdmin: mocks.guard }));
-vi.mock("@/lib/product-image-storage", () => ({ saveProductImage: mocks.save }));
+vi.mock("@/lib/product-image-storage", () => ({
+  saveProductImage: mocks.save,
+  MAX_PRODUCT_IMAGE_BYTES: 5 * 1024 * 1024,
+}));
 vi.mock("@/modules/products/product-image.service", () => ({
   safelyDeleteUnusedProductImages: mocks.clean,
 }));
@@ -100,6 +103,86 @@ describe("product image save actions", () => {
     expect(mocks.update).toHaveBeenCalledWith(
       expect.objectContaining({ primaryImageUrl: "" }),
     );
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+  it("saves several photos with their characteristic links and ordering", async () => {
+    const data = new FormData();
+    data.set("image:front", new File(["front"], "front.png", { type: "image/png" }));
+    data.set("image:back", new File(["back"], "back.png", { type: "image/png" }));
+    const result = await updateProductAction(
+      {
+        ...updateInput,
+        images: [
+          { url: "", uploadKey: "front", attributeValueId: "blue", isPrimary: true },
+          { url: "", uploadKey: "back", attributeValueId: "blue" },
+        ],
+      },
+      data,
+    );
+    expect(result.ok).toBe(true);
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        images: [
+          expect.objectContaining({
+            url,
+            position: 0,
+            attributeValueId: "blue",
+            isPrimary: true,
+          }),
+          expect.objectContaining({
+            url,
+            position: 1,
+            attributeValueId: "blue",
+            isPrimary: false,
+          }),
+        ],
+      }),
+    );
+  });
+  it("cleans earlier uploads if a later photo is invalid", async () => {
+    const data = new FormData();
+    data.set("image:front", new File(["front"], "front.png", { type: "image/png" }));
+    data.set("image:back", new File(["bad"], "back.png", { type: "image/png" }));
+    mocks.save
+      .mockResolvedValueOnce(url)
+      .mockRejectedValueOnce(new Error("Imagem inválida"));
+    expect(
+      await updateProductAction(
+        {
+          ...updateInput,
+          images: [
+            { url: "", uploadKey: "front" },
+            { url: "", uploadKey: "back" },
+          ],
+        },
+        data,
+      ),
+    ).toMatchObject({ ok: false });
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.clean).toHaveBeenCalledExactlyOnceWith([url]);
+  });
+  it("rejects duplicate upload references and missing files before writing", async () => {
+    const data = new FormData();
+    data.set("image:front", new File(["front"], "front.png", { type: "image/png" }));
+    expect(
+      await updateProductAction(
+        {
+          ...updateInput,
+          images: [
+            { url: "", uploadKey: "front" },
+            { url: "", uploadKey: "front" },
+          ],
+        },
+        data,
+      ),
+    ).toMatchObject({ ok: false });
+    expect(
+      await updateProductAction(
+        { ...updateInput, images: [{ url: "", uploadKey: "missing" }] },
+        data,
+      ),
+    ).toMatchObject({ ok: false });
     expect(mocks.save).not.toHaveBeenCalled();
   });
 });

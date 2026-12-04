@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { productImageFilename } from "@/lib/product-image-path";
+import { MAX_PRODUCT_IMAGES, productImageFilename } from "@/lib/product-image-path";
 
 const imageUrlSchema = z.union([
   z.url(),
@@ -104,13 +104,24 @@ export const productVariantInputSchema = z
     },
   );
 
-export const productImageSchema = z.object({
-  url: imageUrlSchema,
-  alt: z.string().max(160).optional().nullable(),
-  position: z.coerce.number().int().min(0).default(0),
-  isPrimary: z.coerce.boolean().default(false),
-  variantSku: z.string().optional().nullable(),
-});
+export const productImageSchema = z
+  .object({
+    url: z.union([imageUrlSchema, z.literal("")]),
+    uploadKey: z
+      .string()
+      .regex(/^[a-zA-Z0-9_-]{1,80}$/)
+      .optional(),
+    attributeValueId: z.string().min(1).optional().nullable(),
+    variantId: z.string().min(1).optional().nullable(),
+    alt: z.string().max(160).optional().nullable(),
+    position: z.coerce.number().int().min(0).default(0),
+    isPrimary: z.coerce.boolean().default(false),
+    variantSku: z.string().optional().nullable(),
+  })
+  .refine(
+    (image) => Boolean(image.url) !== Boolean(image.uploadKey),
+    "Informe uma imagem existente ou um arquivo para envio.",
+  );
 
 /** Edição dos dados logísticos de uma variante existente (frete). */
 export const variantLogisticsSchema = z.object({
@@ -166,6 +177,7 @@ export const updateProductSchema = z
       .union([imageUrlSchema, z.literal("")])
       .optional()
       .nullable(),
+    images: z.array(productImageSchema).max(MAX_PRODUCT_IMAGES).optional(),
     variants: z
       .array(updateProductVariantSchema)
       .min(1, "Mantenha ao menos uma variante"),
@@ -194,7 +206,7 @@ export const createProductSchema = z
     isFeatured: z.coerce.boolean().default(false),
     conditionalEligible: z.boolean().default(true),
     metadata: z.record(z.string(), z.unknown()).optional().nullable(),
-    images: z.array(productImageSchema).default([]),
+    images: z.array(productImageSchema).max(MAX_PRODUCT_IMAGES).default([]),
     assignments: z.array(productAssignmentSchema).default([]),
     variants: z.array(productVariantInputSchema).min(1, "Crie ao menos uma variante"),
   })

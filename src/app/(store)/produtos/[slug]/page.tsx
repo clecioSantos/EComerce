@@ -3,6 +3,7 @@ import { productMetadata } from "@/lib/product-metadata";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ProductMediaProvider } from "@/components/product/product-media-provider";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductGrid } from "@/components/product/product-grid";
 import { PurchasePanel } from "@/components/product/purchase-panel";
@@ -93,64 +94,66 @@ export default async function ProductPage({
         ) : null}
       </nav>
 
-      <div className="grid items-start gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
-        <ProductGallery images={product.images} title={product.name} />
+      <ProductMediaProvider key={product.id} product={product}>
+        <div className="grid items-start gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
+          <ProductGallery images={product.images} title={product.name} />
 
-        <div className="space-y-5">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">{product.productType.name}</Badge>
-              {product.brand ? (
-                <span className="text-muted-foreground text-sm">
-                  {product.brand.name}
-                </span>
+          <div className="space-y-5">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="secondary">{product.productType.name}</Badge>
+                {product.brand ? (
+                  <span className="text-muted-foreground text-sm">
+                    {product.brand.name}
+                  </span>
+                ) : null}
+              </div>
+              <h1 className="font-serif text-3xl leading-tight tracking-tight sm:text-4xl">
+                {product.name}
+              </h1>
+              {product.shortDescription ? (
+                <p className="text-muted-foreground pt-2 text-base leading-relaxed">
+                  {product.shortDescription}
+                </p>
+              ) : null}
+              {rating.count > 0 ? (
+                <p className="text-muted-foreground text-sm">
+                  {rating.average.toFixed(1)} / 5 · {rating.count} avaliação(ões)
+                </p>
               ) : null}
             </div>
-            <h1 className="font-serif text-3xl leading-tight tracking-tight sm:text-4xl">
-              {product.name}
-            </h1>
-            {product.shortDescription ? (
-              <p className="text-muted-foreground pt-2 text-base leading-relaxed">
-                {product.shortDescription}
-              </p>
+
+            <PurchasePanel product={product} />
+
+            <Separator />
+
+            {product.description ? (
+              <div className="space-y-2">
+                <h2 className="text-sm font-semibold">Descrição</h2>
+                <p className="text-muted-foreground text-base leading-relaxed whitespace-pre-line">
+                  {product.description}
+                </p>
+              </div>
             ) : null}
-            {rating.count > 0 ? (
-              <p className="text-muted-foreground text-sm">
-                {rating.average.toFixed(1)} / 5 · {rating.count} avaliação(ões)
-              </p>
+
+            {product.assignments.length > 0 ? (
+              <div className="space-y-2">
+                <h2 className="text-sm font-semibold">Especificações</h2>
+                <dl className="grid grid-cols-2 gap-2 text-sm">
+                  {product.assignments.map((assignment) => (
+                    <div key={assignment.attributeId} className="flex flex-col">
+                      <dt className="text-muted-foreground text-xs">
+                        {assignment.attributeName}
+                      </dt>
+                      <dd>{assignment.value ?? "-"}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
             ) : null}
           </div>
-
-          <PurchasePanel product={product} />
-
-          <Separator />
-
-          {product.description ? (
-            <div className="space-y-2">
-              <h2 className="text-sm font-semibold">Descrição</h2>
-              <p className="text-muted-foreground text-base leading-relaxed whitespace-pre-line">
-                {product.description}
-              </p>
-            </div>
-          ) : null}
-
-          {product.assignments.length > 0 ? (
-            <div className="space-y-2">
-              <h2 className="text-sm font-semibold">Especificações</h2>
-              <dl className="grid grid-cols-2 gap-2 text-sm">
-                {product.assignments.map((assignment) => (
-                  <div key={assignment.attributeId} className="flex flex-col">
-                    <dt className="text-muted-foreground text-xs">
-                      {assignment.attributeName}
-                    </dt>
-                    <dd>{assignment.value ?? "-"}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          ) : null}
         </div>
-      </div>
+      </ProductMediaProvider>
 
       {reviews.length > 0 ? (
         <section className="mt-14">

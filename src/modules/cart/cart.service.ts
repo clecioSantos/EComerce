@@ -53,6 +53,14 @@ export function mapCart(cart: CartWithItems): CartDTO {
 
     const inventory = item.variant.inventory;
     const image =
+      item.product.images.find((img) => img.variantId === item.variantId)?.url ??
+      item.product.images.find(
+        (img) =>
+          img.attributeValueId &&
+          item.variant.attributes.some(
+            (attribute) => attribute.attributeValueId === img.attributeValueId,
+          ),
+      )?.url ??
       item.product.images.find((img) => img.isPrimary)?.url ??
       item.product.images[0]?.url ??
       null;

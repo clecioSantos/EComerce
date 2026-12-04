@@ -14,6 +14,8 @@ import { Separator } from "@/components/ui/separator";
 import { addToCartAction } from "@/modules/cart/cart.actions";
 import { findVariantBySelection } from "@/modules/products/variant";
 import type { ProductDetailDTO } from "@/modules/products/types";
+import { initialProductVariant } from "@/modules/products/gallery";
+import { useProductMedia } from "./product-media-provider";
 
 interface AttributeOption {
   id: string;
@@ -22,6 +24,7 @@ interface AttributeOption {
 }
 
 export function PurchasePanel({ product }: { product: ProductDetailDTO }) {
+  const media = useProductMedia();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -45,13 +48,7 @@ export function PurchasePanel({ product }: { product: ProductDetailDTO }) {
     return [...map.values()];
   }, [product.variants]);
 
-  const firstAvailable =
-    product.variants.find(
-      (variant) =>
-        variant.isActive &&
-        (variant.inventory?.available ?? 0) > 0 &&
-        variant.attributes.length === attributes.length,
-    ) ?? product.variants[0];
+  const firstAvailable = initialProductVariant(product.variants);
 
   const [selection, setSelection] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
@@ -86,7 +83,9 @@ export function PurchasePanel({ product }: { product: ProductDetailDTO }) {
     Boolean(selectedVariant?.isActive) && (allowsBackorder || (available ?? 0) > 0);
 
   function select(attributeId: string, valueId: string) {
-    setSelection((current) => ({ ...current, [attributeId]: valueId }));
+    const next = { ...selection, [attributeId]: valueId };
+    setSelection(next);
+    media?.selectAttribute(valueId, next);
     setQuantity(1);
   }
 

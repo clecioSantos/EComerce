@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({
   product: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
   productImage: { findMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
-  productVariant: { update: vi.fn() },
+  productVariant: { update: vi.fn(), findMany: vi.fn() },
   orderItem: { count: vi.fn() },
   inventory: { findFirst: vi.fn() },
   $transaction: vi.fn(),
@@ -33,6 +33,9 @@ beforeEach(() => {
   db.productImage.findMany.mockResolvedValue([{ url: oldUrl }]);
   db.orderItem.count.mockResolvedValue(0);
   db.inventory.findFirst.mockResolvedValue(null);
+  db.productVariant.findMany.mockResolvedValue([
+    { id: "variant", attributes: [{ attributeValueId: "blue" }] },
+  ]);
   db.$transaction.mockImplementation(async (callback) => {
     const result = await callback(db);
     expect(db.cleanup).not.toHaveBeenCalled();
@@ -62,5 +65,44 @@ describe("product image lifecycle", () => {
     db.orderItem.count.mockResolvedValue(1);
     await expect(deleteProduct("product")).rejects.toThrow("histórico");
     expect(db.cleanup).not.toHaveBeenCalled();
+  });
+  it("replaces the full gallery atomically and keeps photo bindings", async () => {
+    const gallery = [
+      { url: oldUrl, position: 0, isPrimary: true, attributeValueId: "blue" },
+      { url: "https://images.unsplash.com/back.jpg", position: 1, isPrimary: false },
+    ];
+    await updateProduct(updateProductSchema.parse({ ...input, images: gallery }));
+    expect(db.productImage.deleteMany).toHaveBeenCalledWith({
+      where: { productId: "product" },
+    });
+    expect(db.productImage.create).toHaveBeenCalledTimes(2);
+    expect(db.productImage.create).toHaveBeenNthCalledWith(1, {
+      data: expect.objectContaining({
+        url: oldUrl,
+        attributeValueId: "blue",
+        isPrimary: true,
+        position: 0,
+      }),
+    });
+    expect(db.cleanup).toHaveBeenCalledWith([oldUrl]);
+  });
+  it("rejects a photo linked to an attribute value from another product", async () => {
+    await expect(
+      updateProduct(
+        updateProductSchema.parse({
+          ...input,
+          images: [{ url: oldUrl, attributeValueId: "foreign-color" }],
+        }),
+      ),
+    ).rejects.toThrow("característica");
+    expect(db.productImage.deleteMany).not.toHaveBeenCalled();
+    expect(db.cleanup).not.toHaveBeenCalled();
+  });
+  it("leaves the gallery unchanged when the request omits image fields", async () => {
+    const withoutPhotos = { ...input };
+    delete withoutPhotos.primaryImageUrl;
+    await updateProduct(withoutPhotos);
+    expect(db.productImage.deleteMany).not.toHaveBeenCalled();
+    expect(db.productImage.create).not.toHaveBeenCalled();
   });
 });

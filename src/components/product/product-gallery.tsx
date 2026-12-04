@@ -4,6 +4,7 @@ import { productImageFilename } from "@/lib/product-image-path";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, ZoomIn } from "lucide-react";
 import { useState } from "react";
+import { useProductMedia } from "./product-media-provider";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +18,7 @@ import {
 export interface GalleryImage {
   url: string;
   alt?: string | null;
+  isPrimary?: boolean;
 }
 
 export function ProductGallery({
@@ -26,7 +28,15 @@ export function ProductGallery({
   images: GalleryImage[];
   title: string;
 }) {
-  const [selected, setSelected] = useState(0);
+  const media = useProductMedia();
+  const [localSelected, setLocalSelected] = useState(() =>
+    Math.max(
+      0,
+      images.findIndex((image) => image.isPrimary),
+    ),
+  );
+  const selected = media?.index ?? localSelected;
+  const setSelected = media?.setIndex ?? setLocalSelected;
   const index = Math.min(selected, Math.max(0, images.length - 1));
   const primary = images[index];
   function move(direction: number) {
@@ -58,7 +68,11 @@ export function ProductGallery({
     ) : null;
 
   return (
-    <div className="min-w-0 space-y-4">
+    <div
+      className="min-w-0 space-y-4"
+      role="region"
+      aria-label={`Galeria de fotos de ${title}`}
+    >
       {primary ? (
         <Dialog>
           <DialogTrigger

@@ -3,7 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ProductImageInput } from "./product-image-input";
+import {
+  ProductImagesInput,
+  productGallerySubmission,
+  type ProductImageDraft,
+} from "./product-images-input";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,7 +71,7 @@ export function ProductForm({
   const [conditionalEligible, setConditionalEligible] = useState(true);
   const [categoryId, setCategoryId] = useState<string>("none");
   const [description, setDescription] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [images, setImages] = useState<ProductImageDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const [descriptionSelection, setDescriptionSelection] = useState<
@@ -166,8 +170,7 @@ export function ProductForm({
 
     const slug = slugify(name);
     startTransition(async () => {
-      const imageData = new FormData();
-      if (imageFile) imageData.set("image", imageFile);
+      const gallery = productGallerySubmission(images);
       const result = await createProductAction(
         {
           name,
@@ -184,7 +187,7 @@ export function ProductForm({
           isFeatured: false,
           conditionalEligible,
           metadata: null,
-          images: [],
+          images: gallery.images,
           assignments: Object.entries(descriptionSelection).map(
             ([attributeId, attributeValueId]) => ({
               attributeId,
@@ -212,7 +215,7 @@ export function ProductForm({
             },
           })),
         },
-        imageData,
+        gallery.data,
       ).catch(() => ({
         ok: false,
         error: "Não foi possível salvar. Verifique a conexão e tente novamente.",
@@ -240,13 +243,24 @@ export function ProductForm({
               onValueChange={(value) => {
                 if (!value) return;
                 setProductTypeId(value);
+                setImages((current) =>
+                  current.map((image) => ({
+                    ...image,
+                    attributeValueId: null,
+                    variantId: null,
+                  })),
+                );
                 setVariantSelection({});
                 setDescriptionSelection({});
                 setVariants([]);
               }}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Selecione">{(value) => productTypes.find((type) => type.id === value)?.name ?? "Selecione"}</SelectValue>
+                <SelectValue placeholder="Selecione">
+                  {(value) =>
+                    productTypes.find((type) => type.id === value)?.name ?? "Selecione"
+                  }
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {productTypes.map((type) => (
@@ -267,7 +281,14 @@ export function ProductForm({
               }}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Sem categoria">{(value) => value === "none" ? "Sem categoria" : categories.find((category) => category.id === value)?.name ?? "Sem categoria"}</SelectValue>
+                <SelectValue placeholder="Sem categoria">
+                  {(value) =>
+                    value === "none"
+                      ? "Sem categoria"
+                      : (categories.find((category) => category.id === value)?.name ??
+                        "Sem categoria")
+                  }
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Sem categoria</SelectItem>
@@ -299,7 +320,12 @@ export function ProductForm({
               }}
             >
               <SelectTrigger>
-                <SelectValue>{(value) => STATUS_OPTIONS.find((option) => option.value === value)?.label ?? "Selecione"}</SelectValue>
+                <SelectValue>
+                  {(value) =>
+                    STATUS_OPTIONS.find((option) => option.value === value)?.label ??
+                    "Selecione"
+                  }
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {STATUS_OPTIONS.map((option) => (
@@ -336,11 +362,22 @@ export function ProductForm({
           </div>
 
           <div className="space-y-2 sm:col-span-2">
-            <ProductImageInput
-              currentUrl=""
-              file={imageFile}
-              onChange={setImageFile}
+            <ProductImagesInput
+              images={images}
+              onChange={setImages}
               disabled={pending}
+              options={variantAttributes.flatMap((attribute) =>
+                attribute.values
+                  .filter((value) =>
+                    variants.some((variant) =>
+                      variant.attributeValueIds.includes(value.id),
+                    ),
+                  )
+                  .map((value) => ({
+                    id: value.id,
+                    label: `${attribute.name}: ${value.value}`,
+                  })),
+              )}
             />
           </div>
 
@@ -378,7 +415,14 @@ export function ProductForm({
                   }}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Selecione">{(value) => value === "none" ? "Não informar" : attribute.values.find((item) => item.id === value)?.value ?? "Selecione"}</SelectValue>
+                    <SelectValue placeholder="Selecione">
+                      {(value) =>
+                        value === "none"
+                          ? "Não informar"
+                          : (attribute.values.find((item) => item.id === value)?.value ??
+                            "Selecione")
+                      }
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Não informar</SelectItem>
@@ -564,7 +608,11 @@ export function ProductForm({
           Cancelar
         </Button>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={conditionalEligible} onChange={(event) => setConditionalEligible(event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={conditionalEligible}
+            onChange={(event) => setConditionalEligible(event.target.checked)}
+          />
           Disponível para venda condicional
         </label>
         <Button type="button" onClick={handleSubmit} disabled={pending}>

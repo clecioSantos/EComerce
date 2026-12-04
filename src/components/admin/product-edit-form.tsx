@@ -3,7 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ProductImageInput } from "./product-image-input";
+import {
+  ProductImagesInput,
+  productGallerySubmission,
+  type ProductImageDraft,
+} from "./product-images-input";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -74,7 +78,16 @@ export function ProductEditForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [images, setImages] = useState<ProductImageDraft[]>(() =>
+    product.images.map((image) => ({
+      key: image.id,
+      url: image.url,
+      alt: image.alt || "",
+      attributeValueId: image.attributeValueId,
+      variantId: image.variantId,
+      isPrimary: image.isPrimary,
+    })),
+  );
   const [form, setForm] = useState({
     name: product.name,
     status: product.status as string,
@@ -83,7 +96,6 @@ export function ProductEditForm({
     compareAtPrice: toValue(product.compareAtPrice),
     isFeatured: product.isFeatured,
     conditionalEligible: product.conditionalEligible,
-    imageUrl: product.primaryImageUrl ?? "",
     description: product.description ?? "",
     shortDescription: product.shortDescription ?? "",
   });
@@ -109,8 +121,7 @@ export function ProductEditForm({
     }
 
     startTransition(async () => {
-      const imageData = new FormData();
-      if (imageFile) imageData.set("image", imageFile);
+      const gallery = productGallerySubmission(images);
       const result = await updateProductAction(
         {
           id: product.id,
@@ -125,7 +136,7 @@ export function ProductEditForm({
           compareAtPrice: parseDecimalInput(form.compareAtPrice),
           isFeatured: form.isFeatured,
           conditionalEligible: form.conditionalEligible,
-          primaryImageUrl: form.imageUrl.trim(),
+          images: gallery.images,
           variants: variants.map((variant) => ({
             id: variant.id,
             sku: variant.sku.trim(),
@@ -140,7 +151,7 @@ export function ProductEditForm({
             isActive: variant.isActive,
           })),
         },
-        imageData,
+        gallery.data,
       ).catch(() => ({
         ok: false,
         error: "Não foi possível salvar. Verifique a conexão e tente novamente.",
@@ -179,7 +190,12 @@ export function ProductEditForm({
               }}
             >
               <SelectTrigger>
-                <SelectValue>{(value) => STATUS_OPTIONS.find((option) => option.value === value)?.label ?? "Selecione"}</SelectValue>
+                <SelectValue>
+                  {(value) =>
+                    STATUS_OPTIONS.find((option) => option.value === value)?.label ??
+                    "Selecione"
+                  }
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {STATUS_OPTIONS.map((option) => (
@@ -200,7 +216,14 @@ export function ProductEditForm({
               }}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Sem categoria">{(value) => value === "none" ? "Sem categoria" : categories.find((category) => category.id === value)?.name ?? "Sem categoria"}</SelectValue>
+                <SelectValue placeholder="Sem categoria">
+                  {(value) =>
+                    value === "none"
+                      ? "Sem categoria"
+                      : (categories.find((category) => category.id === value)?.name ??
+                        "Sem categoria")
+                  }
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Sem categoria</SelectItem>
@@ -246,19 +269,20 @@ export function ProductEditForm({
             <Label htmlFor="isFeatured">Produto em destaque</Label>
           </div>
           <div className="flex items-center gap-2 pt-6">
-            <Checkbox id="conditionalEligible" checked={form.conditionalEligible} onCheckedChange={(value) => update({ conditionalEligible: value === true })} />
+            <Checkbox
+              id="conditionalEligible"
+              checked={form.conditionalEligible}
+              onCheckedChange={(value) => update({ conditionalEligible: value === true })}
+            />
             <Label htmlFor="conditionalEligible">Disponível para venda condicional</Label>
           </div>
 
           <div className="space-y-2 sm:col-span-2">
-            <ProductImageInput
-              currentUrl={form.imageUrl}
-              file={imageFile}
+            <ProductImagesInput
+              images={images}
+              options={product.imageAttributeOptions}
               disabled={pending}
-              onChange={(file, remove) => {
-                setImageFile(file);
-                if (remove) update({ imageUrl: "" });
-              }}
+              onChange={setImages}
             />
           </div>
 

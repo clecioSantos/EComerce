@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   // Bound page-data and static-generation workers instead of using that CPU count.
   experimental: {
     cpus: 2,
-    serverActions: { bodySizeLimit: "6mb" },
+    serverActions: { bodySizeLimit: "22mb" },
   },
   // Keep OG tags in the initial head for every WhatsApp/Meta crawler variant.
   htmlLimitedBots: /.*/,
