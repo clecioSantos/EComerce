@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CancelInStoreSale } from "@/components/admin/cancel-in-store-sale";
 import { OrderStatusSelect } from "@/components/admin/order-status-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ export default async function AdminOrderDetailPage({
   const address = (order.shippingAddress ??
     null) as unknown as ShippingAddressSnapshot | null;
   const payment = order.payments[0] ?? null;
+  const inStore = order.salesChannel === "IN_STORE";
   const estimate = formatEstimate(
     order.shippingEstimatedDaysMin,
     order.shippingEstimatedDaysMax,
@@ -61,7 +63,7 @@ export default async function AdminOrderDetailPage({
         variant="ghost"
         size="sm"
         className="-ml-2"
-        render={<Link href="/admin/pedidos" />}
+        render={<Link href={inStore ? "/admin/vendas" : "/admin/pedidos"} />}
       >
         Voltar
       </Button>
@@ -85,7 +87,11 @@ export default async function AdminOrderDetailPage({
               Abrir condicional
             </Link>
           ) : (
-            <OrderStatusSelect orderId={order.id} status={order.status} />
+            <OrderStatusSelect
+              orderId={order.id}
+              status={order.status}
+              salesChannel={order.salesChannel}
+            />
           )}
         </div>
       </div>
@@ -100,65 +106,84 @@ export default async function AdminOrderDetailPage({
           ) : null}
         </section>
 
-        <section className="space-y-2 rounded-lg border p-5">
-          <h2 className="text-sm font-semibold">Entrega</h2>
-          <p className="text-sm">
-            {order.shippingMethod ?? "—"}
-            {order.shippingCompany ? (
-              <span className="text-muted-foreground"> · {order.shippingCompany}</span>
-            ) : null}
-          </p>
-          <dl className="text-muted-foreground space-y-1 text-xs">
-            {order.shippingProvider ? (
-              <div className="flex justify-between gap-2">
-                <dt>Provedor</dt>
-                <dd>{order.shippingProvider}</dd>
-              </div>
-            ) : null}
-            {order.shippingServiceId ? (
-              <div className="flex justify-between gap-2">
-                <dt>Serviço (ID)</dt>
-                <dd>{order.shippingServiceId}</dd>
-              </div>
-            ) : null}
-            {estimate ? (
-              <div className="flex justify-between gap-2">
-                <dt>Prazo estimado</dt>
-                <dd>{estimate}</dd>
-              </div>
-            ) : null}
-            <div className="flex justify-between gap-2">
-              <dt>Valor do frete</dt>
-              <dd>{formatCurrency(Number(order.shippingTotal), order.currency)}</dd>
-            </div>
-            {order.trackingCode ? (
-              <div className="flex justify-between gap-2">
-                <dt>Rastreio</dt>
-                <dd>{order.trackingCode}</dd>
-              </div>
-            ) : null}
-          </dl>
-        </section>
+        {!inStore ? (
+          <>
+            <section className="space-y-2 rounded-lg border p-5">
+              <h2 className="text-sm font-semibold">Entrega</h2>
+              <p className="text-sm">
+                {order.shippingMethod ?? "—"}
+                {order.shippingCompany ? (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {order.shippingCompany}
+                  </span>
+                ) : null}
+              </p>
+              <dl className="text-muted-foreground space-y-1 text-xs">
+                {order.shippingProvider ? (
+                  <div className="flex justify-between gap-2">
+                    <dt>Provedor</dt>
+                    <dd>{order.shippingProvider}</dd>
+                  </div>
+                ) : null}
+                {order.shippingServiceId ? (
+                  <div className="flex justify-between gap-2">
+                    <dt>Serviço (ID)</dt>
+                    <dd>{order.shippingServiceId}</dd>
+                  </div>
+                ) : null}
+                {estimate ? (
+                  <div className="flex justify-between gap-2">
+                    <dt>Prazo estimado</dt>
+                    <dd>{estimate}</dd>
+                  </div>
+                ) : null}
+                <div className="flex justify-between gap-2">
+                  <dt>Valor do frete</dt>
+                  <dd>{formatCurrency(Number(order.shippingTotal), order.currency)}</dd>
+                </div>
+                {order.trackingCode ? (
+                  <div className="flex justify-between gap-2">
+                    <dt>Rastreio</dt>
+                    <dd>{order.trackingCode}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            </section>
 
-        <section className="space-y-2 rounded-lg border p-5 md:col-span-2">
-          <h2 className="text-sm font-semibold">Endereço de entrega</h2>
-          {address ? (
-            <div className="text-muted-foreground text-sm">
-              <p className="text-foreground">{address.recipient}</p>
-              <p>
-                {address.line1}
-                {address.line2 ? `, ${address.line2}` : ""}
-              </p>
-              <p>
-                {address.city} - {address.state}, {address.postalCode}
-              </p>
-              {address.country ? <p>{address.country}</p> : null}
-              {address.phone ? <p>{address.phone}</p> : null}
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-sm">Endereço não informado.</p>
-          )}
-        </section>
+            <section className="space-y-2 rounded-lg border p-5 md:col-span-2">
+              <h2 className="text-sm font-semibold">Endereço de entrega</h2>
+              {address ? (
+                <div className="text-muted-foreground text-sm">
+                  <p className="text-foreground">{address.recipient}</p>
+                  <p>
+                    {address.line1}
+                    {address.line2 ? `, ${address.line2}` : ""}
+                  </p>
+                  <p>
+                    {address.city} - {address.state}, {address.postalCode}
+                  </p>
+                  {address.country ? <p>{address.country}</p> : null}
+                  {address.phone ? <p>{address.phone}</p> : null}
+                </div>
+              ) : (
+                <p className="text-muted-foreground text-sm">Endereço não informado.</p>
+              )}
+            </section>
+          </>
+        ) : (
+          <section className="space-y-2 rounded-lg border p-5">
+            <h2 className="text-sm font-semibold">Venda presencial</h2>
+            <p className="text-muted-foreground text-sm">
+              Produtos entregues na loja, sem frete e sem cobrança online.
+            </p>
+            <p className="text-sm">
+              {order.status === "CANCELED"
+                ? "Venda cancelada."
+                : "Pagamento recebido presencialmente."}
+            </p>
+          </section>
+        )}
       </div>
 
       <section className="space-y-3 rounded-lg border p-5">
@@ -190,16 +215,28 @@ export default async function AdminOrderDetailPage({
           <span className="text-muted-foreground">Descontos</span>
           <span>-{formatCurrency(Number(order.discountTotal), order.currency)}</span>
         </div>
-        <div className="flex justify-between">
-          <span className="text-muted-foreground">Frete</span>
-          <span>{formatCurrency(Number(order.shippingTotal), order.currency)}</span>
-        </div>
+        {!inStore ? (
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Frete</span>
+            <span>{formatCurrency(Number(order.shippingTotal), order.currency)}</span>
+          </div>
+        ) : null}
         <Separator className="my-1" />
         <div className="flex justify-between text-base font-semibold">
           <span>Total</span>
           <span>{formatCurrency(Number(order.grandTotal), order.currency)}</span>
         </div>
       </section>
+
+      {order.notes ? (
+        <section className="rounded-lg border p-5 text-sm">
+          <h2 className="font-semibold">Observações</h2>
+          <p className="mt-2 whitespace-pre-line">{order.notes}</p>
+        </section>
+      ) : null}
+      {inStore && order.status === "DELIVERED" ? (
+        <CancelInStoreSale orderId={order.id} />
+      ) : null}
 
       {payment ? (
         <section className="text-muted-foreground space-y-1 rounded-lg border p-5 text-sm">

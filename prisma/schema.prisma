@@ -581,7 +581,13 @@ enum PaymentMethod {
   OTHER
 }
 
+enum OrderSalesChannel {
+  ONLINE
+  IN_STORE
+}
+
 model Order {
+  salesChannel      OrderSalesChannel @default(ONLINE)
   type OrderType @default(NORMAL)
   legacyConditionalPurchase ConditionalPurchase?
   conditionalCaseId String? @unique
@@ -595,7 +601,7 @@ model Order {
   status            OrderStatus   @default(PENDING)
   paymentStatus     PaymentStatus @default(PENDING)
   customerName      String
-  customerEmail     String
+  customerEmail     String?
   customerPhone     String?
   subtotal          Decimal       @db.Decimal(12, 2)
   discountTotal     Decimal       @default(0) @db.Decimal(12, 2)
@@ -609,7 +615,7 @@ model Order {
   requestHash       String?
   // Carrinho de origem: só é esvaziado quando o pagamento é confirmado (PAID).
   cartId            String?
-  shippingAddress   Json
+  shippingAddress   Json?
   billingAddress    Json?
   shippingProvider  String?
   shippingMethod    String?
@@ -637,6 +643,7 @@ model Order {
   @@index([cartId])
   @@map("orders")
   @@index([storeId])
+  @@index([storeId, salesChannel, createdAt])
 }
 
 model OrderItem {

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 
 import {
   Select,
@@ -32,9 +33,11 @@ const STATUS_LABELS: Record<string, string> = Object.fromEntries(
 export function OrderStatusSelect({
   orderId,
   status,
+  salesChannel,
 }: {
   orderId: string;
   status: OrderStatus;
+  salesChannel?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -52,6 +55,14 @@ export function OrderStatusSelect({
     });
   }
 
+  if (salesChannel === "IN_STORE")
+    return (
+      <Badge variant="secondary">
+        {status === "CANCELED"
+          ? "Venda presencial cancelada"
+          : "Venda presencial concluída"}
+      </Badge>
+    );
   return (
     <Select value={status} onValueChange={handleChange} disabled={pending}>
       <SelectTrigger className="h-8 w-44">

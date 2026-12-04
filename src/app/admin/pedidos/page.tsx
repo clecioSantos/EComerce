@@ -59,7 +59,11 @@ export default async function AdminOrdersPage() {
                       Acerto de condicional
                     </Link>
                   ) : (
-                    <OrderStatusSelect orderId={order.id} status={order.status} />
+                    <OrderStatusSelect
+                      orderId={order.id}
+                      status={order.status}
+                      salesChannel={order.salesChannel}
+                    />
                   )}
                 </td>
                 <td className="px-4 py-3 text-right">

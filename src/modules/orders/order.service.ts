@@ -139,7 +139,7 @@ export async function createOrder(input: CreateOrderInput) {
       });
 
       // 2. Reservar estoque de forma atômica e registrar a reserva explícita.
-      for (const line of input.lines) {
+      for (const line of [...input.lines].sort((a, b) => a.variantId.localeCompare(b.variantId))) {
         await reserveStock(line.variantId, line.quantity, order.id, tx);
         await createReservation(tx, {
           orderId: order.id,
@@ -264,6 +264,7 @@ export async function cancelOrder(orderId: string) {
       include: { items: true },
     });
     if (!order) throw new Error("Pedido não encontrado.");
+    if (order.salesChannel === "IN_STORE") throw new Error("Cancele esta venda pelo fluxo de venda presencial.");
     if (order.status === "CANCELED") return order; // idempotente
     if (order.conditionalCaseId)
       throw new Error(
@@ -314,6 +315,7 @@ export async function cancelOrder(orderId: string) {
 export async function updateOrderStatus(orderId: string, status: OrderStatus) {
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) throw new Error("Pedido não encontrado.");
+  if (order.salesChannel === "IN_STORE") throw new Error("Vendas presenciais não passam por pagamento ou entrega online. Use o cancelamento da venda presencial.");
   if (order.conditionalCaseId)
     throw new Error(
       "Atualize este acerto pelo módulo Condicionais; o pagamento é confirmado pelo provedor.",
