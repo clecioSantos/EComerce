@@ -31,6 +31,7 @@ model Store {
   logoUrl String?
   primaryColor String @default("#202b35")
   accentColor String @default("#d7a66a")
+  installmentSettings Json?
   agentServiceId String? @unique // Binding to the independent WhatsApp agent service
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -607,6 +608,8 @@ model Order {
   discountTotal     Decimal       @default(0) @db.Decimal(12, 2)
   shippingTotal     Decimal       @default(0) @db.Decimal(12, 2)
   taxTotal          Decimal       @default(0) @db.Decimal(12, 2)
+  financingTotal    Decimal       @default(0) @db.Decimal(12, 2)
+  paymentTerms      Json?
   grandTotal        Decimal       @db.Decimal(12, 2)
   currency          String        @default("BRL")
   couponId          String?

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OrderInstallments } from "@/components/shared/order-installments";
 import { notFound, redirect } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
@@ -81,10 +82,12 @@ export default async function OrderDetailPage({
           <span className="text-muted-foreground">Frete</span>
           <span>{formatCurrency(Number(order.shippingTotal))}</span>
         </div>
+        {Number(order.financingTotal) > 0 ? <div className="flex justify-between"><span className="text-muted-foreground">Acréscimo do parcelamento</span><span>{formatCurrency(Number(order.financingTotal))}</span></div> : null}
         <div className="flex justify-between text-base font-semibold">
           <span>Total</span>
           <span>{formatCurrency(Number(order.grandTotal))}</span>
         </div>
+        <OrderInstallments terms={order.paymentTerms} />
       </div>
     </div>
   );

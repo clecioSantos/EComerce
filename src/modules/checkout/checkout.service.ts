@@ -2,6 +2,8 @@ import "server-only";
 
 import { prisma } from "@/lib/db/prisma";
 import { logger } from "@/lib/logger";
+import { getEnv } from "@/lib/env";
+import { validateCardInstallments } from "@/modules/payments/installments.service";
 import type { CartDTO } from "@/modules/cart/types";
 import { getActiveCart, mapCart } from "@/modules/cart/cart.service";
 import {
@@ -222,6 +224,12 @@ export async function placeOrder(
   });
   if (!summary.selectedShipping) throw new Error("Selecione uma opção de frete.");
 
+  // Re-query the provider using the token's actual BIN, before reserving stock or creating a payment.
+  const installment = input.paymentMethod === "CREDIT_CARD" && getEnv().PAYMENT_PROVIDER === "mercadopago"
+    ? await validateCardInstallments(summary.pricing.grandTotal, input.card ?? { token: "" }, userId)
+    : null;
+  const chargeAmount = installment?.chargeAmount ?? summary.pricing.grandTotal;
+
   // O e-mail do pagador deve ser o do comprador autenticado (o mesmo do login),
   // nunca um valor arbitrário vindo do formulário.
   const user = userId
@@ -275,7 +283,8 @@ export async function placeOrder(
       quantity: line.quantity,
       unitPrice: line.unitPrice,
     })),
-    totals: { grandTotal: summary.pricing.grandTotal },
+    totals: { grandTotal: chargeAmount },
+    installment,
   });
 
   // Idempotência: se a chave já produziu um pedido, devolve-o sem repetir efeitos.
@@ -311,7 +320,8 @@ export async function placeOrder(
         summary.pricing.shippingCost - summary.pricing.shippingDiscount,
       ),
       taxTotal: 0,
-      grandTotal: summary.pricing.grandTotal,
+      financingTotal: installment?.surchargeAmount ?? 0,
+      grandTotal: chargeAmount,
       currency: context.cart.currency,
     },
     shipping: {
@@ -333,6 +343,7 @@ export async function placeOrder(
     notes: input.notes ?? null,
     idempotencyKey: input.idempotencyKey ?? null,
     requestHash,
+    paymentTerms: installment ? { ...installment, issuerId: installment.issuerId ?? null } : undefined,
   });
 
   // Concorrência: se o pedido já tem pagamento (criado por uma requisição
@@ -353,16 +364,16 @@ export async function placeOrder(
 
   const { payment, intent } = await initiatePayment({
     orderId: order.id,
-    amount: summary.pricing.grandTotal,
+    amount: chargeAmount,
     currency: context.cart.currency,
     method: input.paymentMethod as PaymentMethodKind,
     customer: { name: customer.name, email: customer.email },
     card: input.card
       ? {
           token: input.card.token,
-          installments: input.card.installments,
-          issuerId: input.card.issuerId ?? undefined,
-          paymentMethodId: input.card.paymentMethodId ?? undefined,
+          installments: installment?.installments ?? input.card.installments,
+          issuerId: installment ? installment.issuerId : input.card.issuerId ?? undefined,
+          paymentMethodId: installment?.paymentMethodId ?? input.card.paymentMethodId ?? undefined,
         }
       : undefined,
     payer: input.card?.identification

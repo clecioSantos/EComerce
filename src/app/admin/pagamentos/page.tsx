@@ -1,6 +1,8 @@
 import Link from "next/link";
 
 import { MercadoPagoAccount } from "@/components/admin/mercadopago-account";
+import { InstallmentSettingsForm } from "@/components/admin/installment-settings-form";
+import { getInstallmentSettings } from "@/modules/payments/installments.service";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getEnv } from "@/lib/env";
@@ -48,6 +50,7 @@ export default async function AdminPaymentsPage({
   };
 
   const env = getEnv();
+  const installmentSettings = await getInstallmentSettings();
   const account = await getMercadoPagoAccount();
   const stuckAttempt =
     !account && (await hasStuckOAuthAttempt({ provider: "mercadopago" }));
@@ -126,10 +129,12 @@ export default async function AdminPaymentsPage({
           <p className="mt-1">
             O Mercado Pago redirecionou o <code>code</code> para outra URL. Confirme que a{" "}
             <strong>Redirect URL</strong> cadastrada no app do Mercado Pago é exatamente{" "}
-            <code>{expectedRedirect}</code> e que ela é acessível a partir do navegador.
+            <code className="break-all">{expectedRedirect}</code> e que ela é acessível a partir do navegador.
           </p>
         </div>
       ) : null}
+
+      <InstallmentSettingsForm initial={installmentSettings} />
 
       <section className="bg-background space-y-4 rounded-lg border p-5">
         <h2 className="text-sm font-semibold">Conta Mercado Pago</h2>
@@ -178,10 +183,10 @@ export default async function AdminPaymentsPage({
         />
         <div className="text-muted-foreground mt-4 space-y-1 text-xs">
           <div>
-            Redirect URI esperada: <code>{expectedRedirect}</code>
+            Redirect URI esperada: <code className="break-all">{expectedRedirect}</code>
           </div>
           <div>
-            Webhook: <code>{env.NEXT_PUBLIC_SITE_URL}/api/webhooks/mercadopago</code>
+            Webhook: <code className="break-all">{env.NEXT_PUBLIC_SITE_URL}/api/webhooks/mercadopago</code>
           </div>
         </div>
       </section>

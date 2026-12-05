@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -19,8 +19,10 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { PixPanel } from "@/components/checkout/pix-panel";
+import { useInstallments } from "@/components/checkout/use-installments";
+import { installmentLabel } from "@/modules/payments/installments";
 import { formatCurrency } from "@/lib/format";
-import { getMercadoPagoInstance, resolveCardBrand } from "@/lib/mercadopago/client";
+import { getMercadoPagoInstance } from "@/lib/mercadopago/client";
 import { saveCardAction } from "@/modules/payments/cards.actions";
 import type { SavedCardDTO } from "@/modules/payments/cards.service";
 import { publicKeyMatchesEnvironment } from "@/modules/payments/providers/mercadopago/environment";
@@ -153,7 +155,7 @@ export function CheckoutForm({
       expiresAt?: string;
     };
   } | null>(null);
-  const { register, handleSubmit, getValues, setValue } = useForm<FormValues>({
+  const { register, handleSubmit, getValues, setValue, control } = useForm<FormValues>({
     defaultValues: {
       customerName: defaultCustomer.name,
       customerEmail: defaultCustomer.email,
@@ -174,6 +176,26 @@ export function CheckoutForm({
   const shippingDiscount = pricing.freeShipping ? shippingCost : 0;
   const shippingToPay = shippingCost - shippingDiscount;
   const grandTotal = pricing.grandTotal + shippingToPay;
+  const postalCode = useWatch({ control, name: "postalCode" });
+  const installments = useInstallments({
+    active: paymentProvider === "mercadopago" && paymentMethod === "CREDIT_CARD",
+    bin: onlyDigits(card.number).slice(0, 6),
+    savedCardId: selectedSavedCard?.id,
+    shippingOptionId: selectedId, postalCode: onlyDigits(postalCode), couponCode,
+    baseAmount: grandTotal,
+  });
+  const selectedInstallment = installments.quotes.find(q => String(q.installments) === card.installments) ?? installments.quotes[0];
+  const installmentSelect = (
+    <div className="space-y-1">
+      <Label htmlFor="card-installments">Parcelas</Label>
+      <Select disabled={installments.loading || !installments.quotes.length || pending} value={selectedInstallment ? String(selectedInstallment.installments) : ""} onValueChange={value => { if (value) setCard(c => ({ ...c, installments: value })); }}>
+        <SelectTrigger id="card-installments" className="w-full"><SelectValue>{() => selectedInstallment ? installmentLabel(selectedInstallment) : "Selecione"}</SelectValue></SelectTrigger>
+        <SelectContent>{installments.quotes.map(quote => <SelectItem key={quote.installments} value={String(quote.installments)}>{installmentLabel(quote)}</SelectItem>)}</SelectContent>
+      </Select>
+      <p aria-live="polite" className="text-muted-foreground text-xs">{installments.loading ? "Consultando condições do cartão…" : installments.error ?? installments.hint}</p>
+      {installments.error ? <Button type="button" variant="outline" size="sm" onClick={installments.refresh}>Consultar novamente</Button> : null}
+    </div>
+  );
 
   function selectAddress(value: string) {
     setSelectedAddressId(value);
@@ -256,6 +278,16 @@ export function CheckoutForm({
   }
 
   async function buildCardPayload() {
+    if (!selectedInstallment || installments.loading) {
+      toast.error("Consulte e selecione as parcelas antes de finalizar.");
+      return undefined;
+    }
+    const terms = {
+      installments: selectedInstallment.installments,
+      expectedTotal: selectedInstallment.totalAmount,
+      expectedChargeAmount: selectedInstallment.chargeAmount,
+      expectedInstallmentAmount: selectedInstallment.installmentAmount,
+    };
     if (!mercadoPagoPublicKey) {
       toast.error("Pagamento com cartão indisponível no momento.");
       return undefined;
@@ -288,7 +320,7 @@ export function CheckoutForm({
         });
         return {
           token: token.id,
-          installments: Number(card.installments) || 1,
+          ...terms,
           paymentMethodId: selectedSavedCard.paymentMethodId ?? token.payment_method_id,
           issuerId: selectedSavedCard.issuerId ?? undefined,
         };
@@ -315,14 +347,8 @@ export function CheckoutForm({
         identificationNumber: card.docNumber ? onlyDigits(card.docNumber) : undefined,
       });
 
-      // O `payment_method_id` deve ser a bandeira (visa/master/...), obtida pelo
-      // BIN (6 primeiros dígitos). "credit_card" é rejeitado pelo MP.
-      const brand = await resolveCardBrand(mp, token.first_six_digits);
-      const paymentMethodId = brand.paymentMethodId ?? token.payment_method_id;
-      if (!paymentMethodId) {
-        toast.error("Não foi possível identificar a bandeira do cartão.");
-        return undefined;
-      }
+      const paymentMethodId = selectedInstallment.paymentMethodId;
+      const issuerId = selectedInstallment.issuerId;
 
       // "Salvar este cartão": salva com um token e paga com outro (tokens são
       // de uso único). Depois o cartão fica disponível para próximas compras.
@@ -341,17 +367,17 @@ export function CheckoutForm({
         });
         return {
           token: payToken.id,
-          installments: Number(card.installments) || 1,
+          ...terms,
           paymentMethodId: saved.card.paymentMethodId ?? paymentMethodId,
-          issuerId: saved.card.issuerId ?? brand.issuerId,
+          issuerId: saved.card.issuerId ?? issuerId,
         };
       }
 
       return {
         token: token.id,
-        installments: Number(card.installments) || 1,
+        ...terms,
         paymentMethodId,
-        issuerId: brand.issuerId,
+        issuerId,
         identification: card.docNumber
           ? { type: card.docType, number: onlyDigits(card.docNumber) }
           : undefined,
@@ -498,6 +524,7 @@ export function CheckoutForm({
           result.detail,
         );
         toast.error(result.error ?? "Não foi possível concluir o pedido.");
+        if (paymentMethod === "CREDIT_CARD") installments.refresh();
       }
     });
   });
@@ -747,26 +774,7 @@ export function CheckoutForm({
                       onChange={(event) => setCardCvv(event.target.value)}
                     />
                   </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="card-installments">Parcelas</Label>
-                    <Select
-                      value={card.installments}
-                      onValueChange={(value) => {
-                        if (value) setCard({ ...card, installments: value });
-                      }}
-                    >
-                      <SelectTrigger id="card-installments" className="w-full">
-                        <SelectValue>{(value) => value == null ? "Selecione" : `${value}x`}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {[1, 2, 3, 4, 5, 6].map((count) => (
-                          <SelectItem key={count} value={String(count)}>
-                            {count}x
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  {installmentSelect}
                   <p className="text-muted-foreground text-xs sm:col-span-2">
                     Pedimos o CVV a cada compra por segurança. Ele não é armazenado.
                   </p>
@@ -829,26 +837,7 @@ export function CheckoutForm({
                       onChange={(event) => setCard({ ...card, cvv: event.target.value })}
                     />
                   </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="card-installments">Parcelas</Label>
-                    <Select
-                      value={card.installments}
-                      onValueChange={(value) => {
-                        if (value) setCard({ ...card, installments: value });
-                      }}
-                    >
-                      <SelectTrigger id="card-installments" className="w-full">
-                        <SelectValue>{(value) => value == null ? "Selecione" : `${value}x`}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {[1, 2, 3, 4, 5, 6].map((count) => (
-                          <SelectItem key={count} value={String(count)}>
-                            {count}x
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  {installmentSelect}
                   <div className="space-y-1">
                     <Label htmlFor="card-doc">CPF/CNPJ do titular</Label>
                     <Input
@@ -913,7 +902,7 @@ export function CheckoutForm({
           <Textarea id="notes" {...register("notes")} />
         </section>
 
-        <Button type="submit" size="lg" className="w-full" disabled={pending}>
+        <Button type="submit" size="lg" className="w-full" disabled={pending || (paymentMethod === "CREDIT_CARD" && paymentProvider === "mercadopago" && !selectedInstallment)}>
           {pending ? "Processando..." : "Finalizar pedido"}
         </Button>
       </form>
@@ -964,12 +953,19 @@ export function CheckoutForm({
               <span>-{formatCurrency(shippingDiscount)}</span>
             </div>
           ) : null}
+          {paymentMethod === "CREDIT_CARD" && selectedInstallment?.surchargeAmount ? (
+            <div className="flex justify-between"><span className="text-muted-foreground">Acréscimo do parcelamento</span><span>{formatCurrency(selectedInstallment.surchargeAmount)}</span></div>
+          ) : null}
+          {paymentMethod === "CREDIT_CARD" && selectedInstallment?.gatewayInterestAmount ? (
+            <div className="flex justify-between"><span className="text-muted-foreground">Juros do Mercado Pago</span><span>{formatCurrency(selectedInstallment.gatewayInterestAmount)}</span></div>
+          ) : null}
         </div>
         <Separator />
         <div className="flex justify-between text-base font-semibold">
           <span>Total</span>
-          <span>{formatCurrency(grandTotal)}</span>
+          <span>{formatCurrency(paymentMethod === "CREDIT_CARD" && selectedInstallment ? selectedInstallment.totalAmount : grandTotal)}</span>
         </div>
+        {paymentMethod === "CREDIT_CARD" && selectedInstallment ? <p className="text-muted-foreground text-sm">{installmentLabel(selectedInstallment)}</p> : null}
         {couponCode ? (
           <p className="text-muted-foreground text-xs">
             Cupom <strong>{couponCode}</strong> aplicado.

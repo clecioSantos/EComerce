@@ -38,12 +38,15 @@ export const checkoutOrderSchema = z.object({
   billingAddress: shippingAddressSchema.optional().nullable(),
   shippingOptionId: z.string().min(1),
   paymentMethod: z
-    .enum(["CREDIT_CARD", "DEBIT_CARD", "PIX", "BOLETO", "WALLET", "OTHER"])
+    .enum(["CREDIT_CARD", "PIX", "BOLETO"])
     .default("PIX"),
   card: z
     .object({
       token: z.string().min(1).max(512),
       installments: z.coerce.number().int().min(1).max(24).optional(),
+      expectedTotal: z.number().finite().positive().max(99999999).optional(),
+      expectedChargeAmount: z.number().finite().positive().max(99999999).optional(),
+      expectedInstallmentAmount: z.number().finite().positive().max(99999999).optional(),
       issuerId: z.string().max(64).optional().nullable(),
       paymentMethodId: z.string().max(64).optional().nullable(),
       identification: z

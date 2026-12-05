@@ -51,6 +51,7 @@ export interface CreateOrderInput {
     discountTotal: number;
     shippingTotal: number;
     taxTotal?: number;
+    financingTotal?: number;
     grandTotal: number;
     currency: string;
   };
@@ -69,6 +70,7 @@ export interface CreateOrderInput {
   notes?: string | null;
   idempotencyKey?: string | null;
   requestHash?: string | null;
+  paymentTerms?: Prisma.InputJsonValue;
 }
 
 const PAID_LIKE_STATUSES: OrderStatus[] = ["PAID", "PROCESSING", "SHIPPED", "DELIVERED"];
@@ -99,6 +101,8 @@ export async function createOrder(input: CreateOrderInput) {
           discountTotal: input.totals.discountTotal,
           shippingTotal: input.totals.shippingTotal,
           taxTotal: input.totals.taxTotal ?? 0,
+          financingTotal: input.totals.financingTotal ?? 0,
+          paymentTerms: input.paymentTerms,
           grandTotal: input.totals.grandTotal,
           currency: input.totals.currency,
           couponId: input.coupon?.id ?? null,

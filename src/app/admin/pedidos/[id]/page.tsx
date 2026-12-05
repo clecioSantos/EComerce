@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OrderInstallments } from "@/components/shared/order-installments";
 import { notFound } from "next/navigation";
 
 import { CancelInStoreSale } from "@/components/admin/cancel-in-store-sale";
@@ -221,11 +222,13 @@ export default async function AdminOrderDetailPage({
             <span>{formatCurrency(Number(order.shippingTotal), order.currency)}</span>
           </div>
         ) : null}
+        {Number(order.financingTotal) > 0 ? <div className="flex justify-between"><span className="text-muted-foreground">Acréscimo do parcelamento</span><span>{formatCurrency(Number(order.financingTotal), order.currency)}</span></div> : null}
         <Separator className="my-1" />
         <div className="flex justify-between text-base font-semibold">
           <span>Total</span>
           <span>{formatCurrency(Number(order.grandTotal), order.currency)}</span>
         </div>
+        <OrderInstallments terms={order.paymentTerms} />
       </section>
 
       {order.notes ? (
