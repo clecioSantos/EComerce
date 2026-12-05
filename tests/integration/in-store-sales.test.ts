@@ -37,6 +37,7 @@ import {
   createInStoreSale,
   cancelInStoreSale,
   quoteInStoreSale,
+  searchSaleVariants,
 } from "@/modules/sales/sales.service";
 import { sellInStoreStock } from "@/modules/sales/stock";
 
@@ -143,6 +144,36 @@ function onlineInput(item: Awaited<ReturnType<typeof variant>>): CreateOrderInpu
 }
 
 describe("vendas presenciais: transações e concorrência real", () => {
+  it("buscar um SKU retorna todas as opções ativas do produto, sem truncar em 40 variantes", async () => {
+    const item = await variant(3);
+    const sku = `exact-sku-${randomUUID()}`;
+    const inactiveSku = `inactive-only-${randomUUID()}`;
+    await prisma.productVariant.update({ where: { id: item.id }, data: { sku } });
+    await prisma.productVariant.createMany({
+      data: [
+        ...Array.from({ length: 44 }, (_, index) => ({
+          productId: item.productId,
+          sku: `${randomUUID()}-${index}`,
+          signature: `option-${index}`,
+          position: index + 1,
+        })),
+        {
+          productId: item.productId,
+          sku: inactiveSku,
+          signature: "inactive",
+          position: 50,
+          isActive: false,
+        },
+      ],
+    });
+    const results = await searchSaleVariants(sku);
+    expect(results).toHaveLength(45);
+    expect(new Set(results.map((option) => option.productId))).toEqual(
+      new Set([item.productId]),
+    );
+    expect(results.some((option) => option.id === item.id)).toBe(true);
+    expect(await searchSaleVariants(inactiveSku)).toEqual([]);
+  });
   it("disputa a última unidade com um checkout online: somente um canal vence", async () => {
     for (let attempt = 0; attempt < 8; attempt++) {
       const item = await variant();

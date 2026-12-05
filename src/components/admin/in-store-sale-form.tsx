@@ -15,6 +15,12 @@ import {
   searchSaleVariantsAction,
 } from "@/modules/sales/sales.actions";
 import type { InStoreQuote, SaleVariant } from "@/modules/sales/sales.service";
+import {
+  groupSaleProducts,
+  variantRoom,
+  type SaleProduct,
+} from "@/modules/sales/products";
+import { InStoreProductPicker } from "./in-store-product-picker";
 
 type CartLine = SaleVariant & { quantity: number };
 
@@ -22,6 +28,8 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
   const router = useRouter();
   const [variants, setVariants] = useState(initialVariants);
   const [search, setSearch] = useState("");
+  const [choosing, setChoosing] = useState<SaleProduct | null>(null);
+  const summaryRef = useRef<HTMLElement>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [quote, setQuote] = useState<InStoreQuote | null>(null);
   const [customer, setCustomer] = useState({ name: "", email: "", phone: "", notes: "" });
@@ -34,28 +42,102 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
   const requestKey = useRef<string | null>(null);
   const blocked = saving;
 
-  function updateCart(next: CartLine[]) {
+  const products = groupSaleProducts(variants);
+  const quantities = new Map(cart.map((item) => [item.id, item.quantity]));
+  const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  function showSale() {
+    summaryRef.current?.scrollIntoView({
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "start",
+    });
+    summaryRef.current?.focus({ preventScroll: true });
+  }
+
+  function updateCart(
+    next: CartLine[],
+    added?: { variant: SaleVariant; quantity: number },
+  ): Promise<boolean> {
+    const previousCart = cart;
+    const previousQuote = quote;
     setCart(next);
     setQuote(null);
     setConfirmed(false);
     setError("");
     const version = ++requestVersion.current;
-    if (!next.length) return;
-    startQuote(async () => {
-      try {
-        const result = await quoteInStoreSaleAction({
-          items: next.map((item) => ({ variantId: item.id, quantity: item.quantity })),
-        });
-        if (version !== requestVersion.current) return;
-        if (result.ok) {
-          setQuote(result.quote);
-          setCart(result.quote.lines);
-        } else setError(result.error);
-      } catch {
-        if (version === requestVersion.current)
-          setError("Não foi possível atualizar os totais. Tente novamente.");
-      }
+    if (!next.length) return Promise.resolve(true);
+    return new Promise<boolean>((resolve) => {
+      startQuote(async () => {
+        try {
+          const result = await quoteInStoreSaleAction({
+            items: next.map((item) => ({ variantId: item.id, quantity: item.quantity })),
+          });
+          if (version !== requestVersion.current) {
+            resolve(false);
+            return;
+          }
+          if (result.ok) {
+            setQuote(result.quote);
+            setCart(result.quote.lines);
+            if (added) {
+              const item =
+                result.quote.lines.find((line) => line.id === added.variant.id) ??
+                added.variant;
+              toast.success("Adicionado à venda", {
+                description: `${added.quantity}× ${item.name} · ${item.variantName}`,
+                action: { label: "Ver venda", onClick: showSale },
+              });
+            }
+            resolve(true);
+          } else {
+            setError(result.error);
+            if (added) {
+              setCart(previousCart);
+              setQuote(previousQuote);
+              toast.error(result.error);
+            }
+            resolve(false);
+          }
+        } catch {
+          const message = "Não foi possível atualizar os totais. Tente novamente.";
+          if (version === requestVersion.current) {
+            setError(message);
+            if (added) {
+              setCart(previousCart);
+              setQuote(previousQuote);
+              toast.error(message);
+            }
+          }
+          resolve(false);
+        }
+      });
     });
+  }
+
+  async function addVariant(variant: SaleVariant, quantity: number) {
+    if (
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      quantity > variantRoom(variant, quantities)
+    )
+      return false;
+    const current = cart.find((item) => item.id === variant.id);
+    if (!current && cart.length >= 50) {
+      toast.error("A venda pode conter até 50 opções de produtos.");
+      return false;
+    }
+    return updateCart(
+      current
+        ? cart.map((item) =>
+            item.id === variant.id
+              ? { ...item, quantity: item.quantity + quantity }
+              : item,
+          )
+        : [...cart, { ...variant, quantity }],
+      { variant, quantity },
+    );
   }
 
   function searchProducts() {
@@ -105,7 +187,41 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
   }
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="bg-background/95 sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 shadow-sm backdrop-blur xl:col-span-2">
+        <div>
+          <p className="font-medium" aria-live="polite">
+            Venda: {itemCount} {itemCount === 1 ? "item" : "itens"}
+          </p>
+          <p className="text-muted-foreground text-sm">
+            {quote
+              ? formatCurrency(quote.pricing.grandTotal, quote.currency)
+              : quoting
+                ? "Atualizando total..."
+                : cart.length
+                  ? "Confira os itens da venda"
+                  : "Nenhum item adicionado"}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!cart.length}
+          onClick={showSale}
+        >
+          Ver venda
+        </Button>
+      </div>
+      {choosing ? (
+        <InStoreProductPicker
+          key={choosing.id}
+          product={choosing}
+          quantities={quantities}
+          pending={quoting || saving}
+          onClose={() => setChoosing(null)}
+          onAdd={addVariant}
+        />
+      ) : null}
       <section
         className="bg-background space-y-4 rounded-lg border p-5"
         aria-label="Produtos para venda presencial"
@@ -134,69 +250,61 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
           </Button>
         </form>
         <p className="text-muted-foreground text-xs">
-          Até 40 resultados por busca. O saldo disponível desconta reservas online e itens
+          Até 40 produtos por busca. O saldo disponível desconta reservas online e itens
           em conferência.
         </p>
         <ul className="max-h-[36rem] divide-y overflow-y-auto">
-          {variants.map((variant) => (
-            <li key={variant.id} className="flex items-center gap-3 py-3">
-              {variant.image ? (
-                <Image
-                  src={variant.image}
-                  alt=""
-                  width={48}
-                  height={60}
-                  unoptimized
-                  className="bg-muted h-16 w-12 shrink-0 rounded object-contain"
-                />
-              ) : null}
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">{variant.name}</p>
-                <p className="text-muted-foreground text-xs">
-                  {variant.variantName} · SKU {variant.sku}
-                </p>
-                <p className="text-sm">
-                  {formatCurrency(variant.unitPrice, variant.currency)}{" "}
-                  <span className="text-muted-foreground text-xs">
-                    · {variant.available} disponíveis
-                  </span>
-                </p>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={
-                  blocked ||
-                  variant.available < 1 ||
-                  (cart.find((item) => item.id === variant.id)?.quantity ?? 0) >=
-                    Math.min(variant.available, 999)
-                }
-                aria-label={`Adicionar ${variant.name} ${variant.variantName}`}
-                onClick={() => {
-                  const current = cart.find((item) => item.id === variant.id);
-                  updateCart(
-                    current
-                      ? cart.map((item) =>
-                          item.id === variant.id
-                            ? { ...item, quantity: item.quantity + 1 }
-                            : item,
-                        )
-                      : [...cart, { ...variant, quantity: 1 }],
-                  );
-                }}
-              >
-                Adicionar
-              </Button>
-            </li>
-          ))}
+          {products.map((product) => {
+            const available = product.variants.reduce(
+              (sum, variant) => sum + variantRoom(variant, quantities),
+              0,
+            );
+            return (
+              <li key={product.id} className="flex items-center gap-3 py-3">
+                {product.image ? (
+                  <Image
+                    src={product.image}
+                    alt=""
+                    width={48}
+                    height={60}
+                    unoptimized
+                    className="bg-muted h-16 w-12 shrink-0 rounded object-contain"
+                  />
+                ) : null}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{product.name}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {product.variants.length}{" "}
+                    {product.variants.length === 1 ? "opção" : "opções"} · {available}{" "}
+                    disponíveis
+                  </p>
+                  <p className="text-sm">
+                    {product.minPrice !== product.maxPrice ? "A partir de " : ""}
+                    {formatCurrency(product.minPrice, product.currency)}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={blocked || available < 1}
+                  aria-label={`Escolher opções de ${product.name}`}
+                  onClick={() => setChoosing(product)}
+                >
+                  Adicionar
+                </Button>
+              </li>
+            );
+          })}
         </ul>
-        {!variants.length ? (
+        {!products.length ? (
           <p className="text-muted-foreground text-sm">Nenhum produto encontrado.</p>
         ) : null}
       </section>
       <section
-        className="bg-background space-y-5 rounded-lg border p-5"
+        ref={summaryRef}
+        tabIndex={-1}
+        className="bg-background scroll-mt-4 space-y-5 rounded-lg border p-5 outline-none"
         aria-label="Resumo da venda presencial"
       >
         <h2 className="text-lg font-semibold">Nova venda</h2>

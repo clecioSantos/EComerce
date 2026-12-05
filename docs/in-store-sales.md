@@ -1,7 +1,19 @@
 # Vendas presenciais
 
 O menu **Vendas presenciais** (`/admin/vendas`) permite buscar produtos por nome,
-SKU ou característica, escolher variantes e quantidades e concluir a venda sem
+SKU ou característica. Cada produto aparece uma única vez na busca. Ao clicar
+em **Adicionar**, uma janela permite escolher as características (cor, tamanho
+etc.) e a quantidade antes de adicionar à venda. Opções sem saldo livre ficam
+desativadas; as unidades já presentes na venda são descontadas desse limite.
+Mesmo que a busca encontre apenas um SKU ou cor, o seletor recebe todas as
+variantes ativas daquele produto. O limite da busca é de 40 produtos, não de
+40 variantes.
+
+Depois da validação do servidor, uma notificação mostra quantidade, produto e
+características adicionadas, com atalho **Ver venda**. Uma barra fixa no topo do
+formulário mantém visíveis a quantidade de itens e o total, também no celular.
+Se a validação falhar, a adição é desfeita e o motivo é exibido, sem indicar
+sucesso. A venda continua sem
 gateway de pagamento, frete ou endereço. O cliente é opcional. A confirmação
 declara que o recebimento e a entrega dos produtos aconteceram presencialmente.
 

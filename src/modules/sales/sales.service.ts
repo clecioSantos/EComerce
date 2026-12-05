@@ -28,7 +28,12 @@ const variantInclude = {
 function toSaleVariant(
   variant: Prisma.ProductVariantGetPayload<{ include: typeof variantInclude }>,
 ) {
-  const values = variant.attributes.map((link) => link.attributeValueId);
+  const attributes = [...variant.attributes].sort(
+    (a, b) =>
+      a.attribute.position - b.attribute.position ||
+      a.attribute.name.localeCompare(b.attribute.name),
+  );
+  const values = attributes.map((link) => link.attributeValueId);
   const image = variant.product.images.at(
     galleryImageIndex(variant.product.images, values, variant.id),
   );
@@ -37,7 +42,7 @@ function toSaleVariant(
     productId: variant.productId,
     name: variant.product.name,
     variantName:
-      variant.attributes
+      attributes
         .map((link) => `${link.attribute.name}: ${link.attributeValue.value}`)
         .join(" · ") ||
       variant.name ||
@@ -53,8 +58,10 @@ function toSaleVariant(
         (variant.inventory?.quantityQuarantined ?? 0),
     ),
     image: image?.url ?? null,
-    attributes: variant.attributes.map((link) => ({
+    attributes: attributes.map((link) => ({
+      attributeId: link.attributeId,
       attributeName: link.attribute.name,
+      valueId: link.attributeValueId,
       value: link.attributeValue.value,
     })),
   };
@@ -64,20 +71,35 @@ export type SaleVariant = ReturnType<typeof toSaleVariant>;
 
 export async function searchSaleVariants(search = ""): Promise<SaleVariant[]> {
   const query = search.trim().slice(0, 120);
-  const variants = await prisma.productVariant.findMany({
+  // Limit products, not variants: the picker must always receive every option
+  // of a matched product, even when the search only matches one SKU or color.
+  const products = await prisma.product.findMany({
     where: {
-      isActive: true,
-      product: { storeId: STORE_ID, status: "ACTIVE" },
+      storeId: STORE_ID,
+      status: "ACTIVE",
+      variants: { some: { isActive: true } },
       ...(query
         ? {
             OR: [
-              { sku: { contains: query, mode: "insensitive" as const } },
-              { product: { name: { contains: query, mode: "insensitive" as const } } },
+              { name: { contains: query, mode: "insensitive" as const } },
               {
-                attributes: {
+                variants: {
                   some: {
-                    attributeValue: {
-                      value: { contains: query, mode: "insensitive" as const },
+                    isActive: true,
+                    sku: { contains: query, mode: "insensitive" as const },
+                  },
+                },
+              },
+              {
+                variants: {
+                  some: {
+                    isActive: true,
+                    attributes: {
+                      some: {
+                        attributeValue: {
+                          value: { contains: query, mode: "insensitive" as const },
+                        },
+                      },
                     },
                   },
                 },
@@ -86,9 +108,24 @@ export async function searchSaleVariants(search = ""): Promise<SaleVariant[]> {
           }
         : {}),
     },
-    include: variantInclude,
-    orderBy: [{ product: { name: "asc" } }, { position: "asc" }],
+    select: { id: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
     take: 40,
+  });
+  if (!products.length) return [];
+  const variants = await prisma.productVariant.findMany({
+    where: {
+      isActive: true,
+      productId: { in: products.map((product) => product.id) },
+      product: { storeId: STORE_ID, status: "ACTIVE" },
+    },
+    include: variantInclude,
+    orderBy: [
+      { product: { name: "asc" } },
+      { productId: "asc" },
+      { position: "asc" },
+      { sku: "asc" },
+    ],
   });
   return variants.map(toSaleVariant);
 }
