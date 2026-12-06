@@ -1,3 +1,4 @@
+import { RestockSettingsForm } from "@/components/admin/restock-settings-form";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/prisma";
@@ -135,51 +136,7 @@ export default async function ReplenishmentPage() {
             produto {"{{1}}"} voltou. Confira {"{{2}}"}. Cancelar aviso: {"{{3}}"}”. O
             cliente precisa solicitar o aviso e dar aceite no produto.
           </p>
-          <OperationForm operation="notifications" label="Salvar WhatsApp da reposição">
-            <label className="flex items-center gap-2 text-sm">
-              <input name="enabled" type="checkbox" defaultChecked={settings.enabled} />
-              Ativar lista de espera e envio de avisos no WhatsApp
-            </label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field
-                name="phoneId"
-                label="Phone Number ID da Meta"
-                value={settings.phoneId}
-              />
-              <Field
-                name="template"
-                label="Nome do modelo aprovado (3 variáveis)"
-                value={settings.template}
-              />
-              <Field
-                name="language"
-                label="Idioma do modelo"
-                value={settings.language}
-                required
-              />
-              <Field
-                name="apiVersion"
-                label="Versão da Graph API"
-                value={settings.apiVersion}
-                required
-              />
-              <Field
-                name="token"
-                label={`Access token ${settings.hasToken ? "(já configurado; deixe vazio para manter)" : ""}`}
-                type="password"
-              />
-              <Field
-                name="appSecret"
-                label={`App Secret ${settings.hasAppSecret ? "(já configurado)" : ""}`}
-                type="password"
-              />
-              <Field
-                name="verifyToken"
-                label={`Token de verificação do webhook ${settings.hasVerifyToken ? "(já configurado)" : ""}`}
-                type="password"
-              />
-            </div>
-          </OperationForm>
+          <RestockSettingsForm settings={settings} />
           <p className="text-sm break-all">
             Webhook da Meta:{" "}
             <code>

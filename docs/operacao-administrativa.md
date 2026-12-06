@@ -26,7 +26,11 @@ Em **Links de venda**, monte os itens, confira valores e gere uma reserva com pr
 
 **Reposição e avisos** mostra o disponível por variante, o mínimo configurável, a sugestão de compra e a conferência de alertas. Disponível exclui reservas e quarentena. Uma nova situação de estoque baixo reabre o alerta.
 
-Configure a conta Meta nesse menu: Phone Number ID, versão Graph API, access token, App Secret, token de verificação e nome/idioma de um modelo aprovado. O modelo deve possuir **três variáveis de texto no corpo**, nesta ordem: produto/variante, URL do produto e URL para cancelar o aviso. Exemplo: `O produto {{1}} voltou. Confira {{2}}. Cancelar aviso: {{3}}`.
+Por padrão, selecione **Usar o WhatsApp do agente de vendas**. O agente integrado deve estar vinculado à loja e conectado em **Admin → Agente de vendas**. O número e o token cifrado são consultados diretamente no cadastro vinculado; não são copiados nem enviados ao navegador. O webhook reutiliza `META_APP_SECRET` e `META_VERIFY_TOKEN`; os envios seguem `META_GRAPH_VERSION` do agente. Renovação do token ou reconexão no agente vale para os próximos envios. Desconectar o WhatsApp do agente interrompe novos envios da reposição até reconectar, sem consumir os trabalhos pendentes. Desativar apenas a IA, mantendo o WhatsApp conectado, não desativa os avisos.
+
+Informe o nome e o idioma de um modelo aprovado e ative os avisos. O modelo deve possuir **três variáveis de texto no corpo**, nesta ordem: produto/variante, URL do produto e URL para cancelar o aviso. Exemplo: `O produto {{1}} voltou. Confira {{2}}. Cancelar aviso: {{3}}`.
+
+A opção **Configurar outra conexão manualmente** mantém o fluxo anterior: Phone Number ID, versão Graph API, access token, App Secret e token de verificação. Configurações manuais existentes continuam manuais. A reutilização automática exige `AGENT_EMBEDDED=true` e o banco compartilhado da instalação integrada; agentes externos usam a conexão manual. Nenhuma alteração de esquema do banco é necessária: Phone Number ID vazio seleciona a conexão do agente.
 
 Configure o webhook `https://SEU_DOMINIO/api/webhooks/whatsapp` na Meta e assine o campo `messages`. O endpoint preserva o agente de vendas existente. Credenciais são cifradas no banco; campos vazios no admin mantêm os segredos já salvos. Mantenha `PAYMENT_TOKEN_ENCRYPTION_KEY` (ou, na ausência, `AUTH_SECRET`) estável entre deploys.
 

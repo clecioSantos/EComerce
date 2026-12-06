@@ -177,6 +177,8 @@ export async function operationAction(operation: string, input: unknown) {
       case "notifications":
         await saveNotificationSettings(actor, {
           enabled: p.enabled === "on",
+          useAgent:
+            p.source === "agent" ? true : p.source === "manual" ? false : undefined,
           phoneId: p.phoneId ?? "",
           template: p.template ?? "",
           language: p.language ?? "pt_BR",
