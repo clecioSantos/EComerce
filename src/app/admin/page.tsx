@@ -21,7 +21,7 @@ export default async function AdminDashboardPage() {
     { label: "Produtos ativos", value: String(activeProducts), href: "/admin/produtos" },
     { label: "Pedidos", value: String(orders), href: "/admin/pedidos" },
     { label: "Clientes", value: String(customers), href: "/admin/clientes" },
-    { label: "Receita paga", value: formatCurrency(revenue), href: "/admin/pedidos" },
+    { label: "Receita após devoluções", value: formatCurrency(revenue), href: "/admin/pedidos" },
   ];
 
   return (

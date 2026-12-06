@@ -10,6 +10,7 @@ import { getRequestId } from "@/lib/request-context";
 import { restockStock } from "@/modules/inventory/inventory.service";
 import { closeIfResolved } from "@/modules/conditional/service";
 import { consumeOrderReservations } from "@/modules/orders/order.service";
+import { assertNoReturnMovements } from "@/modules/orders/return-guards";
 import { validateOrderTransition } from "@/modules/orders/order";
 
 import { resolveExternalEventId } from "./events";
@@ -225,7 +226,7 @@ export async function refundPayment(params: {
     include: { order: { include: { items: true } } },
   });
   if (!payment) throw new Error("Pagamento não encontrado.");
-  if (payment.status === "REFUNDED") {
+  if (payment.status === "REFUNDED" && !payment.order.refundPending) {
     return { amount: Number(payment.amount), alreadyRefunded: true };
   }
   if (!payment.providerPaymentId) {
@@ -233,6 +234,7 @@ export async function refundPayment(params: {
   }
 
   const order = payment.order;
+  if (!order.conditionalCaseId && params.amount != null && params.amount !== Number(payment.amount)) throw new Error("Para reembolso parcial, selecione as peças no módulo Devoluções e trocas.");
   if (order.conditionalCaseId) {
     if (params.amount != null && params.amount !== Number(payment.amount))
       throw new Error("Reembolso parcial de condicional requer revisão do acerto.");
@@ -246,7 +248,15 @@ export async function refundPayment(params: {
   }
   const orderValidation = validateOrderTransition(order.status, "REFUNDED");
   if (!orderValidation.valid) throw new Error(orderValidation.error);
-  assertPaymentTransition(payment.status, "REFUNDED");
+  if (!order.refundPending) assertPaymentTransition(payment.status, "REFUNDED");
+
+  if (!order.conditionalCaseId) await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM orders WHERE id=${order.id} FOR UPDATE`;
+    await assertNoReturnMovements(tx, order.id, true);
+    const current = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
+    if (current.status === "CANCELED" || current.status === "EXPIRED") throw new Error("Pedido encerrado; confira o estorno antes de continuar.");
+    if (current.status !== "REFUNDED") await tx.order.update({ where: { id: order.id }, data: { refundPending: true } });
+  });
 
   const provider = getPaymentProvider(payment.provider);
   const providerRefund = await provider.refund({
@@ -258,6 +268,9 @@ export async function refundPayment(params: {
   const refundAmount = params.amount ?? Number(payment.amount);
 
   await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM orders WHERE id=${order.id} FOR UPDATE`;
+    const current = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
+    if (current.status === "REFUNDED" && !current.refundPending) return;
     await tx.payment.update({
       where: { id: payment.id },
       data: {
@@ -273,7 +286,7 @@ export async function refundPayment(params: {
       },
     });
 
-    for (const item of order.conditionalCaseId ? [] : order.items) {
+    for (const item of order.conditionalCaseId ? [] : [...order.items].sort((a,b) => (a.variantId ?? "").localeCompare(b.variantId ?? ""))) {
       if (!item.variantId) {
         throw new Error(
           `Item ${item.sku} sem variante vinculada; não é possível restaurar estoque.`,
@@ -284,7 +297,7 @@ export async function refundPayment(params: {
 
     await tx.order.update({
       where: { id: order.id },
-      data: { status: "REFUNDED", paymentStatus: "REFUNDED" },
+      data: { status: "REFUNDED", paymentStatus: "REFUNDED", refundPending: false },
     });
     if (order.conditionalCaseId)
       await closeIfResolved(tx, order.conditionalCaseId, { id: "refund", admin: true });

@@ -98,6 +98,7 @@ export default async function AdminOrderDetailPage({
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
+        {!order.conditionalCaseId && order.type === "NORMAL" ? <section className="space-y-2 rounded-lg border p-4 md:col-span-2"><p className="text-sm">Devoluções registradas: {formatCurrency(Number(order.returnedTotal))} · Saldo da venda: {formatCurrency(Number(order.grandTotal) - Number(order.returnedTotal))}</p><Button variant="outline" render={<Link href={`/admin/devolucoes?pedido=${encodeURIComponent(order.number)}`} />}>Devolução / troca e histórico</Button></section> : null}
         <section className="space-y-2 rounded-lg border p-5">
           <h2 className="text-sm font-semibold">Cliente</h2>
           <p className="text-sm">{order.customerName}</p>
@@ -237,7 +238,7 @@ export default async function AdminOrderDetailPage({
           <p className="mt-2 whitespace-pre-line">{order.notes}</p>
         </section>
       ) : null}
-      {inStore && order.status === "DELIVERED" ? (
+      {inStore && order.status === "DELIVERED" && order.returns.length === 0 && !order.exchangeFor && !order.refundPending ? (
         <CancelInStoreSale orderId={order.id} />
       ) : null}
 

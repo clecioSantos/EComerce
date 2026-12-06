@@ -204,6 +204,7 @@ describe("formulário de venda presencial", () => {
     );
     expect(mocks.toastSuccess).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeVisible();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeEnabled());
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByText("Venda: 0 itens")).toBeVisible();

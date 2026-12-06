@@ -21,12 +21,14 @@ export function InStoreProductPicker({
   pending,
   onClose,
   onAdd,
+  context = "venda",
 }: {
   product: SaleProduct;
   quantities: ReadonlyMap<string, number>;
   pending: boolean;
   onClose: () => void;
   onAdd: (variant: SaleVariant, quantity: number) => Promise<boolean>;
+  context?: "venda" | "troca";
 }) {
   const attributes = [
     ...new Map(
@@ -84,7 +86,7 @@ export function InStoreProductPicker({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogTitle className="pr-8">Adicionar {product.name}</DialogTitle>
         <DialogDescription>
-          Escolha as características e a quantidade antes de adicionar à venda.
+          Escolha as características e a quantidade antes de adicionar à {context}.
         </DialogDescription>
         {image ? (
           <div className="bg-muted relative h-40 rounded-md">
@@ -198,7 +200,7 @@ export function InStoreProductPicker({
             <p className="text-muted-foreground text-xs">
               SKU {selected.sku}
               {quantities.get(selected.id)
-                ? ` · ${quantities.get(selected.id)} já nesta venda`
+                ? ` · ${quantities.get(selected.id)} já nesta ${context}`
                 : ""}
             </p>
           </div>
@@ -221,7 +223,7 @@ export function InStoreProductPicker({
         </div>
         <p className="text-muted-foreground text-xs">
           As opções sem saldo disponível ficam desativadas. O estoque é conferido
-          novamente ao adicionar e ao concluir a venda.
+          novamente ao adicionar e ao concluir a {context}.
         </p>
         {error ? (
           <p role="alert" className="text-destructive text-sm">
@@ -251,7 +253,7 @@ export function InStoreProductPicker({
                 );
             }}
           >
-            {pending ? "Adicionando..." : "Adicionar à venda"}
+            {pending ? "Adicionando..." : `Adicionar à ${context}`}
           </Button>
         </div>
       </DialogContent>

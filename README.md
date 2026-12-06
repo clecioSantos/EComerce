@@ -310,6 +310,13 @@ cobranças reais.
 
 ---
 
+## Devoluções e trocas
+
+Em **Admin → Devoluções e trocas**, registre devoluções totais/parciais e trocas
+de vendas online ou presenciais. O fluxo confere quantidades, descontos, destino
+das peças e diferenças de valor, com histórico e acerto presencial ou estorno
+pelo Mercado Pago. Veja o [guia de devoluções e trocas](docs/returns.md).
+
 ## Promoções e cupons
 
 - **Admin → Promoções**: descontos **automáticos** (não exigem cupom), com tipo

@@ -72,6 +72,7 @@ export interface PaymentIntent {
 }
 
 export interface RefundInput {
+  idempotencyKey?: string;
   providerPaymentId: string;
   amount?: number;
   reason?: string;

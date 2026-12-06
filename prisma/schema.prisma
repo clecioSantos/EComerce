@@ -76,6 +76,7 @@ model AgentCheckoutSession {
 }
 
 model User {
+  returnsCreated ReturnCase[]
   legacyConditionalCustomer ConditionalCustomer?
   legacyConditionalAcceptances ConditionalTermAcceptance[]
   conditionalProfiles ConditionalCustomerProfile[]
@@ -588,6 +589,10 @@ enum OrderSalesChannel {
 }
 
 model Order {
+  returnedTotal Decimal @default(0) @db.Decimal(12, 2)
+  refundPending Boolean @default(false)
+  returns ReturnCase[] @relation("SourceReturns")
+  exchangeFor ReturnCase? @relation("ReplacementOrder")
   salesChannel      OrderSalesChannel @default(ONLINE)
   type OrderType @default(NORMAL)
   legacyConditionalPurchase ConditionalPurchase?
@@ -650,6 +655,7 @@ model Order {
 }
 
 model OrderItem {
+  returnLines ReturnLine[]
   legacyConditionalItem ConditionalPurchaseItem?
   id                 String   @id @default(cuid())
   orderId            String
@@ -685,7 +691,78 @@ enum PaymentTransactionType {
   CANCEL
 }
 
+enum ReturnKind {
+  RETURN
+  EXCHANGE
+}
+
+enum ReturnSettlementMethod {
+  MANUAL
+  GATEWAY
+}
+
+enum ReturnSettlementStatus {
+  PENDING
+  PROCESSING
+  SETTLED
+}
+
+enum ReturnDestination {
+  AVAILABLE
+  QUARANTINE
+}
+
+model ReturnCase {
+  id String @id @default(cuid())
+  number String @unique
+  orderId String
+  replacementOrderId String? @unique
+  paymentId String?
+  actorUserId String?
+  kind ReturnKind
+  reason String
+  creditTotal Decimal @db.Decimal(12, 2)
+  extraRefundAmount Decimal @default(0) @db.Decimal(12, 2)
+  balance Decimal @db.Decimal(12, 2)
+  settlementMethod ReturnSettlementMethod
+  settlementStatus ReturnSettlementStatus @default(PENDING)
+  settlementNote String?
+  settledAt DateTime?
+  processingUntil DateTime?
+  providerRefundId String? @unique
+  idempotencyKey String @unique
+  requestHash String
+  createdAt DateTime @default(now())
+  order Order @relation("SourceReturns", fields: [orderId], references: [id], onDelete: Restrict)
+  replacementOrder Order? @relation("ReplacementOrder", fields: [replacementOrderId], references: [id], onDelete: Restrict)
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  lines ReturnLine[]
+  @@index([orderId, createdAt])
+  @@index([settlementStatus, createdAt])
+  @@index([paymentId])
+  @@index([actorUserId])
+  @@map("return_cases")
+}
+
+model ReturnLine {
+  approvedQuantity Int @default(0)
+  discardedQuantity Int @default(0)
+  id String @id @default(cuid())
+  returnCaseId String
+  orderItemId String
+  quantity Int
+  destination ReturnDestination
+  amount Decimal @db.Decimal(12, 2)
+  returnCase ReturnCase @relation(fields: [returnCaseId], references: [id], onDelete: Restrict)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  @@unique([returnCaseId, orderItemId])
+  @@index([orderItemId])
+  @@map("return_lines")
+}
+
 model Payment {
+  returnCases ReturnCase[]
   id                String        @id @default(cuid())
   orderId           String
   provider          String

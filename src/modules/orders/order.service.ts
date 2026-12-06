@@ -25,6 +25,7 @@ import { multiplyMoney } from "@/modules/pricing/engine";
 import { consumeCoupon } from "@/modules/promotions/promotion.service";
 
 import { assertOrderTransition, generateOrderNumber } from "./order";
+import { assertNoReturnMovements } from "./return-guards";
 import type { ShippingAddressSnapshot } from "./schemas";
 
 export interface OrderLineInput {
@@ -263,6 +264,7 @@ export async function confirmOrderPayment(orderId: string) {
  */
 export async function cancelOrder(orderId: string) {
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM orders WHERE id=${orderId} FOR UPDATE`;
     const order = await tx.order.findUnique({
       where: { id: orderId },
       include: { items: true },
@@ -270,6 +272,7 @@ export async function cancelOrder(orderId: string) {
     if (!order) throw new Error("Pedido não encontrado.");
     if (order.salesChannel === "IN_STORE") throw new Error("Cancele esta venda pelo fluxo de venda presencial.");
     if (order.status === "CANCELED") return order; // idempotente
+    await assertNoReturnMovements(tx, order.id);
     if (order.conditionalCaseId)
       throw new Error(
         "Acerto de condicional não pode ser cancelado como pedido comum. Resolva as peças no módulo Condicionais.",
@@ -292,7 +295,7 @@ export async function cancelOrder(orderId: string) {
         lines: reservations.length,
       });
     } else {
-      for (const item of order.items) {
+      for (const item of [...order.items].sort((a,b) => (a.variantId ?? "").localeCompare(b.variantId ?? ""))) {
         if (!item.variantId) {
           throw new Error(
             `Item ${item.sku} sem variante vinculada; não é possível devolver estoque automaticamente.`,
@@ -334,6 +337,8 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus) {
 }
 
 const orderInclude = {
+  returns: { select: { id: true } },
+  exchangeFor: { select: { id: true } },
   items: true,
   payments: true,
   coupon: true,
@@ -377,7 +382,7 @@ export async function getOrderCount() {
 export async function getRevenueTotal() {
   const result = await prisma.order.aggregate({
     where: { paymentStatus: "PAID" },
-    _sum: { grandTotal: true },
+    _sum: { grandTotal: true, returnedTotal: true },
   });
-  return Number(result._sum.grandTotal ?? 0);
+  return Number(result._sum.grandTotal ?? 0) - Number(result._sum.returnedTotal ?? 0);
 }

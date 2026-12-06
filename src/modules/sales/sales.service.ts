@@ -6,6 +6,7 @@ import { isUniqueConstraintError } from "@/lib/db/errors";
 import { computeRequestHash } from "@/modules/checkout/idempotency";
 import { restockStock } from "@/modules/inventory/inventory.service";
 import { generateOrderNumber } from "@/modules/orders/order";
+import { assertNoReturnMovements } from "@/modules/orders/return-guards";
 import { calculatePricing, multiplyMoney, roundMoney } from "@/modules/pricing/engine";
 import { galleryImageIndex } from "@/modules/products/gallery";
 import { toPromotionRule } from "@/modules/promotions/promotion.service";
@@ -130,7 +131,7 @@ export async function searchSaleVariants(search = ""): Promise<SaleVariant[]> {
   return variants.map(toSaleVariant);
 }
 
-async function prepareSale(tx: Prisma.TransactionClient, input: InStoreCartInput) {
+export async function prepareSale(tx: Prisma.TransactionClient, input: InStoreCartInput) {
   const items = [...input.items].sort((a, b) => a.variantId.localeCompare(b.variantId));
   const variants = await tx.productVariant.findMany({
     where: {
@@ -335,6 +336,7 @@ export async function cancelInStoreSale(
       });
       if (!order) throw new Error("Venda presencial não encontrada.");
       if (order.status === "CANCELED") return order;
+      await assertNoReturnMovements(tx, order.id);
       if (order.status !== "DELIVERED" || order.paymentStatus !== "PAID")
         throw new Error("Esta venda não pode ser cancelada neste estado.");
       for (const item of [...order.items].sort((a, b) =>

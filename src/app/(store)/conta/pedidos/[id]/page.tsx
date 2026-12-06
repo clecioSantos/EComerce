@@ -88,6 +88,7 @@ export default async function OrderDetailPage({
           <span>{formatCurrency(Number(order.grandTotal))}</span>
         </div>
         <OrderInstallments terms={order.paymentTerms} />
+        {Number(order.returnedTotal) > 0 ? <div className="bg-muted mt-3 rounded-md p-3 text-sm">Valor registrado em devoluções / trocas: {formatCurrency(Number(order.returnedTotal))}. O acerto financeiro é acompanhado pela loja.</div> : null}
       </div>
     </div>
   );
