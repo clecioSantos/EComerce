@@ -1,0 +1,41 @@
+# Caixa, compras, custos e relacionamento
+
+## Caixa presencial
+
+Abra **Caixa** informando o fundo em dinheiro. Só pode existir uma sessão aberta por loja. Em **Vendas presenciais**, escolha o cliente (opcional), as variantes e as formas recebidas. É possível dividir o total entre dinheiro, Pix, cartão e outro. Informe o dinheiro entregue para calcular o troco. Informe a tarifa do cartão quando conhecida; deixe vazia quando ainda precisar conferir.
+
+Vendas, cancelamentos e acertos presenciais de devoluções/trocas geram lançamentos na mesma transação da baixa ou entrada do estoque. Se faltar caixa aberto ou saldo para devolver dinheiro, a operação inteira é revertida. No fechamento, conte cada forma. Divergências exigem confirmação e justificativa. Suprimento, sangria e despesas avulsas também são registrados. O caixa opera em reais.
+
+## Fornecedores e recebimentos
+
+Cadastre o fornecedor em **Fornecedores**. Em **Entrada de mercadorias**, selecione as variantes (inclusive sem estoque), quantidades, custo unitário e frete. Confirme o recebimento físico para atualizar o estoque. O frete é rateado pela quantidade, preservando os centavos, e integra o custo médio ponderado sobre o estoque físico, inclusive reservas e quarentena. O recebimento não efetua pagamento ao fornecedor.
+
+Se houver estoque antigo com custo desconhecido, o recebimento conserva essa indicação. Regularize o custo atual em **Custos e lucro**, com justificativa. Vendas guardam o custo na baixa física; entradas futuras não alteram vendas anteriores. Cancelamentos e devoluções recompõem o custo médio usando o custo histórico das peças devolvidas. Corrigir custo histórico exige ação explícita no pedido.
+
+## Resultado e clientes
+
+**Custos e lucro** mostra resultado por venda e margem por variante, em BRL, pela data do pedido e com as devoluções acumuladas. O relatório limita a consulta a 2.000 pedidos e avisa quando é necessário reduzir o período. Custo ou tarifa desconhecido deixa o lucro pendente. No pedido é possível registrar custo do transporte, outras despesas, ajustes justificados e tarifa total confirmada. A tarifa total confirmada substitui a tarifa estimada daquele pedido. Despesa avulsa de caixa não é automaticamente atribuída a um pedido.
+
+**Clientes → Histórico unificado** reúne compras online, presenciais e devoluções, com notas e preferências. O histórico antigo é indexado em lotes pela manutenção ou pelo botão do admin. E-mail é a principal identificação; nomes iguais sozinhos não unificam pessoas. Essa associação administrativa não concede acesso público a pedidos antigos.
+
+## Links de venda
+
+Em **Links de venda**, monte os itens, confira valores e gere uma reserva com prazo de 5 minutos a 24 horas. Copie e compartilhe o link com o cliente. Abrir a página não consome o link; o cliente confirma e entra na conta. Depois do vínculo, outra conta não pode utilizá-lo. O checkout usa os itens fixos, calcula preços e frete atuais e segue o pagamento online existente. A reserva é transferida ao pedido atomicamente, sem duplicar o saldo reservado. Após a criação do pedido passa a valer o prazo de pagamento do pedido. O admin pode cancelar links ativos; o cliente pode desistir da reserva antes de gerar o pedido.
+
+## Reposição e WhatsApp
+
+**Reposição e avisos** mostra o disponível por variante, o mínimo configurável, a sugestão de compra e a conferência de alertas. Disponível exclui reservas e quarentena. Uma nova situação de estoque baixo reabre o alerta.
+
+Configure a conta Meta nesse menu: Phone Number ID, versão Graph API, access token, App Secret, token de verificação e nome/idioma de um modelo aprovado. O modelo deve possuir **três variáveis de texto no corpo**, nesta ordem: produto/variante, URL do produto e URL para cancelar o aviso. Exemplo: `O produto {{1}} voltou. Confira {{2}}. Cancelar aviso: {{3}}`.
+
+Configure o webhook `https://SEU_DOMINIO/api/webhooks/whatsapp` na Meta e assine o campo `messages`. O endpoint preserva o agente de vendas existente. Credenciais são cifradas no banco; campos vazios no admin mantêm os segredos já salvos. Mantenha `PAYMENT_TOKEN_ENCRYPTION_KEY` (ou, na ausência, `AUTH_SECRET`) estável entre deploys.
+
+Ative os avisos após configurar a conta. O cliente autenticado escolhe a variante esgotada, informa seu WhatsApp e dá aceite. Pode gerenciar até 20 avisos ativos em **Minha conta → Meus avisos de reposição**, ou cancelar pelo link da mensagem. A inscrição é específica da combinação escolhida e não reserva produtos.
+
+Ao repor estoque, a manutenção cria um único trabalho por inscrição/ciclo. O envio usa bloqueio entre processos e revalida a disponibilidade. HTTP 429 permite novas tentativas limitadas. Resposta perdida ou falha ambígua fica **UNKNOWN**, sem reenvio automático. Confirmações da Meta são validadas com HMAC e atualizam entrega/leitura. Para reprocessar um trabalho com falha, confira primeiro na Meta e registre justificativa no admin, pois um reenvio pode duplicar mensagem.
+
+A rotina inicia com o servidor e executa a cada minuto. Também pode ser acionada em `GET/POST /api/internal/operations`, usando a mesma autenticação `CRON_SECRET` dos outros endpoints internos. Em runtimes sem processo persistente, agende esse endpoint. `OPERATIONS_WORKER_DISABLED=true` desativa somente a rotina automática. Não configure credenciais reais nos testes: os testes de WhatsApp usam transporte simulado.
+
+## Validação
+
+Os testes de operações usam apenas PostgreSQL local descartável (`pos_test`) e transporte WhatsApp simulado. Cobrem pagamentos divididos, caixa fechado, custo médio e centavos, idempotência, concorrência pela última peça, transferência/expiração de reservas, histórico e fila de avisos, incluindo confirmação de entrega anterior à resposta HTTP e resposta perdida.

@@ -29,6 +29,19 @@ export const inStoreSaleSchema = inStoreCartSchema.safeExtend({
   customerEmail: z.union([z.email(), z.literal("")]).optional(),
   customerPhone: z.string().trim().max(30).optional(),
   notes: z.string().trim().max(1000).optional(),
+  customerContactId: z.string().max(120).optional(),
+  payments: z
+    .array(
+      z.object({
+        method: z.enum(["CASH", "PIX", "CARD", "OTHER"]),
+        amount: z.number().finite().positive().max(99999999).multipleOf(0.01),
+        fee: z.number().finite().min(0).max(99999999).multipleOf(0.01).optional(),
+      }),
+    )
+    .min(1)
+    .max(4)
+    .optional(),
+  cashTendered: z.number().finite().min(0).max(99999999).multipleOf(0.01).optional(),
 });
 
 export const cancelInStoreSaleSchema = z.object({

@@ -40,6 +40,8 @@ import type { ShippingItem, ShippingOption } from "@/modules/shipping/types";
 import { computeRequestHash } from "./idempotency";
 
 export interface CheckoutContext {
+  assistedSaleId: string | null;
+  assistedOrderId: string | null;
   cartId: string;
   cart: CartDTO;
   lines: PricingLineInput[];
@@ -72,7 +74,18 @@ async function loadContext(userId?: string | null): Promise<CheckoutContext | nu
 
   const promotions = await getActivePromotionRules();
 
-  return { cartId: rawCart.id, cart, lines, shippingItems, promotions };
+  return {
+    cartId: rawCart.id,
+    cart,
+    lines,
+    shippingItems,
+    promotions,
+    assistedSaleId: rawCart.assistedSale?.id ?? null,
+    assistedOrderId:
+      rawCart.assistedSale?.status === "CONVERTED"
+        ? rawCart.assistedSale.convertedOrderId
+        : null,
+  };
 }
 
 export interface CheckoutSummary {
@@ -216,6 +229,18 @@ export async function placeOrder(
 ): Promise<PlaceOrderResult> {
   const context = await loadContext(userId);
   if (!context) throw new Error("Carrinho vazio.");
+  if (context.assistedOrderId) {
+    const existing = await prisma.order.findFirstOrThrow({
+      where: { id: context.assistedOrderId, userId: userId ?? "" },
+    });
+    const latest = await getLatestPaymentIntent(existing.id);
+    return {
+      orderId: existing.id,
+      orderNumber: existing.number,
+      paymentStatus: latest?.payment.status ?? existing.paymentStatus,
+      payment: latest ? toPaymentResult(latest.payment.id, latest.intent) : null,
+    };
+  }
 
   const summary = await buildSummary(context, userId, {
     couponCode: input.couponCode,
@@ -225,9 +250,14 @@ export async function placeOrder(
   if (!summary.selectedShipping) throw new Error("Selecione uma opção de frete.");
 
   // Re-query the provider using the token's actual BIN, before reserving stock or creating a payment.
-  const installment = input.paymentMethod === "CREDIT_CARD" && getEnv().PAYMENT_PROVIDER === "mercadopago"
-    ? await validateCardInstallments(summary.pricing.grandTotal, input.card ?? { token: "" }, userId)
-    : null;
+  const installment =
+    input.paymentMethod === "CREDIT_CARD" && getEnv().PAYMENT_PROVIDER === "mercadopago"
+      ? await validateCardInstallments(
+          summary.pricing.grandTotal,
+          input.card ?? { token: "" },
+          userId,
+        )
+      : null;
   const chargeAmount = installment?.chargeAmount ?? summary.pricing.grandTotal;
 
   // O e-mail do pagador deve ser o do comprador autenticado (o mesmo do login),
@@ -308,6 +338,7 @@ export async function placeOrder(
   }
 
   const order = await createOrder({
+    assistedSaleId: context.assistedSaleId,
     userId: userId ?? null,
     customer,
     shippingAddress: input.shippingAddress,
@@ -343,7 +374,9 @@ export async function placeOrder(
     notes: input.notes ?? null,
     idempotencyKey: input.idempotencyKey ?? null,
     requestHash,
-    paymentTerms: installment ? { ...installment, issuerId: installment.issuerId ?? null } : undefined,
+    paymentTerms: installment
+      ? { ...installment, issuerId: installment.issuerId ?? null }
+      : undefined,
   });
 
   // Concorrência: se o pedido já tem pagamento (criado por uma requisição
@@ -372,8 +405,11 @@ export async function placeOrder(
       ? {
           token: input.card.token,
           installments: installment?.installments ?? input.card.installments,
-          issuerId: installment ? installment.issuerId : input.card.issuerId ?? undefined,
-          paymentMethodId: installment?.paymentMethodId ?? input.card.paymentMethodId ?? undefined,
+          issuerId: installment
+            ? installment.issuerId
+            : (input.card.issuerId ?? undefined),
+          paymentMethodId:
+            installment?.paymentMethodId ?? input.card.paymentMethodId ?? undefined,
         }
       : undefined,
     payer: input.card?.identification

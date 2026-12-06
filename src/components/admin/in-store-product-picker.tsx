@@ -22,13 +22,15 @@ export function InStoreProductPicker({
   onClose,
   onAdd,
   context = "venda",
+  allowUnavailable = false,
 }: {
   product: SaleProduct;
   quantities: ReadonlyMap<string, number>;
   pending: boolean;
   onClose: () => void;
   onAdd: (variant: SaleVariant, quantity: number) => Promise<boolean>;
-  context?: "venda" | "troca";
+  context?: "venda" | "troca" | "recebimento" | "link";
+  allowUnavailable?: boolean;
 }) {
   const attributes = [
     ...new Map(
@@ -62,7 +64,11 @@ export function InStoreProductPicker({
           ),
       )
     : product.variants.find((variant) => variant.id === simpleVariantId);
-  const room = selected ? variantRoom(selected, quantities) : 0;
+  const room = selected
+    ? allowUnavailable
+      ? 100000
+      : variantRoom(selected, quantities)
+    : 0;
   const image =
     selected?.image ??
     product.variants.find(
@@ -119,7 +125,7 @@ export function InStoreProductPicker({
                 {values.map(([id, label]) => {
                   const available = product.variants.some(
                     (variant) =>
-                      variantRoom(variant, quantities) > 0 &&
+                      (allowUnavailable || variantRoom(variant, quantities) > 0) &&
                       variant.attributes.some(
                         (item) =>
                           item.attributeId === attribute.id && item.valueId === id,
@@ -182,7 +188,7 @@ export function InStoreProductPicker({
                 <option
                   key={variant.id}
                   value={variant.id}
-                  disabled={variantRoom(variant, quantities) < 1}
+                  disabled={!allowUnavailable && variantRoom(variant, quantities) < 1}
                 >
                   {variant.variantName} · {variant.sku}
                 </option>
@@ -194,8 +200,9 @@ export function InStoreProductPicker({
           <div className="bg-muted/50 space-y-1 rounded-md p-3 text-sm">
             <p className="font-medium">{selected.variantName}</p>
             <p>
-              {formatCurrency(selected.unitPrice, selected.currency)} / un. · {room}{" "}
-              disponíveis para adicionar
+              {allowUnavailable
+                ? "Informe o custo de compra após selecionar a variante."
+                : `${formatCurrency(selected.unitPrice, selected.currency)} / un. · ${room} disponíveis para adicionar`}
             </p>
             <p className="text-muted-foreground text-xs">
               SKU {selected.sku}
@@ -222,8 +229,9 @@ export function InStoreProductPicker({
           />
         </div>
         <p className="text-muted-foreground text-xs">
-          As opções sem saldo disponível ficam desativadas. O estoque é conferido
-          novamente ao adicionar e ao concluir a {context}.
+          {allowUnavailable
+            ? "O recebimento adicionará as quantidades conferidas ao estoque."
+            : `As opções sem saldo disponível ficam desativadas. O estoque é conferido novamente ao adicionar e ao concluir a ${context}.`}
         </p>
         {error ? (
           <p role="alert" className="text-destructive text-sm">
@@ -253,7 +261,9 @@ export function InStoreProductPicker({
                 );
             }}
           >
-            {pending ? "Adicionando..." : `Adicionar à ${context}`}
+            {pending
+              ? "Adicionando..."
+              : `Adicionar ${context === "recebimento" || context === "link" ? "ao" : "à"} ${context}`}
           </Button>
         </div>
       </DialogContent>

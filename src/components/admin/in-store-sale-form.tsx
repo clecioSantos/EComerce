@@ -21,10 +21,24 @@ import {
   type SaleProduct,
 } from "@/modules/sales/products";
 import { InStoreProductPicker } from "./in-store-product-picker";
+import Link from "next/link";
+import { CustomerSelector } from "./customer-selector";
+import {
+  methods,
+  methodLabels,
+  cents,
+  type MoneyMethod,
+} from "@/modules/operations/money";
 
 type CartLine = SaleVariant & { quantity: number };
 
-export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVariant[] }) {
+export function InStoreSaleForm({
+  initialVariants,
+  cashOpen = true,
+}: {
+  initialVariants: SaleVariant[];
+  cashOpen?: boolean;
+}) {
   const router = useRouter();
   const [variants, setVariants] = useState(initialVariants);
   const [search, setSearch] = useState("");
@@ -38,6 +52,12 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
   const [quoting, startQuote] = useTransition();
   const [saving, startSave] = useTransition();
   const [confirmed, setConfirmed] = useState(false);
+  const [contactId, setContactId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<MoneyMethod | "">("");
+  const [split, setSplit] = useState(false);
+  const [parts, setParts] = useState<Partial<Record<MoneyMethod, string>>>({});
+  const [cashGiven, setCashGiven] = useState("");
+  const [cardFee, setCardFee] = useState("");
   const requestVersion = useRef(0);
   const requestKey = useRef<string | null>(null);
   const blocked = saving;
@@ -45,6 +65,33 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
   const products = groupSaleProducts(variants);
   const quantities = new Map(cart.map((item) => [item.id, item.quantity]));
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const paymentTotal = quote?.pricing.grandTotal ?? 0;
+  const paymentLines = split
+    ? methods
+        .filter((m) => Number(parts[m] ?? 0) > 0)
+        .map((method) => ({
+          method,
+          amount: Number(parts[method]),
+          ...(method === "CARD" && cardFee !== "" ? { fee: Number(cardFee) } : {}),
+        }))
+    : paymentMethod && paymentTotal > 0
+      ? [
+          {
+            method: paymentMethod,
+            amount: paymentTotal,
+            ...(paymentMethod === "CARD" && cardFee !== ""
+              ? { fee: Number(cardFee) }
+              : {}),
+          },
+        ]
+      : [];
+  const cashPart = paymentLines.find((p) => p.method === "CASH")?.amount ?? 0;
+  const paymentsValid =
+    paymentTotal === 0 ||
+    (paymentLines.length > 0 &&
+      paymentLines.reduce((sum, l) => sum + cents(l.amount), 0) === cents(paymentTotal) &&
+      (cashPart === 0 ||
+        (cashGiven !== "" && cents(Number(cashGiven)) >= cents(cashPart))));
 
   function showSale() {
     summaryRef.current?.scrollIntoView({
@@ -153,7 +200,8 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
   }
 
   function completeSale() {
-    if (!quote || !cart.length || !confirmed || quoting) return;
+    if (!quote || !cart.length || !confirmed || quoting || !cashOpen || !paymentsValid)
+      return;
     requestKey.current ??= crypto.randomUUID();
     setError("");
     startSave(async () => {
@@ -165,6 +213,9 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
           customerEmail: customer.email.trim(),
           customerPhone: customer.phone.trim(),
           notes: customer.notes.trim(),
+          customerContactId: contactId || undefined,
+          payments: paymentTotal > 0 ? paymentLines : undefined,
+          cashTendered: cashPart > 0 ? Number(cashGiven) : undefined,
           items: cart.map((item) => ({ variantId: item.id, quantity: item.quantity })),
         });
         if (result.ok) {
@@ -188,6 +239,15 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      {!cashOpen ? (
+        <p className="rounded-md border border-amber-500/50 p-4 text-sm xl:col-span-2">
+          Abra o{" "}
+          <Link className="underline" href="/admin/caixa">
+            caixa presencial
+          </Link>{" "}
+          antes de concluir uma venda.
+        </p>
+      ) : null}
       <div className="bg-background/95 sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 shadow-sm backdrop-blur xl:col-span-2">
         <div>
           <p className="font-medium" aria-live="polite">
@@ -369,6 +429,18 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
             ))}
           </ul>
         )}
+        <CustomerSelector
+          disabled={blocked}
+          onSelect={(c) => {
+            setContactId(c.id);
+            setCustomer((current) => ({
+              ...current,
+              name: c.name,
+              email: c.email ?? "",
+              phone: c.phone ?? "",
+            }));
+          }}
+        />
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1 sm:col-span-2">
             <Label htmlFor="sale-customer">Nome do cliente (opcional)</Label>
@@ -379,6 +451,7 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
               value={customer.name}
               onChange={(event) => {
                 setCustomer({ ...customer, name: event.target.value });
+                setContactId("");
               }}
             />
           </div>
@@ -389,9 +462,10 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
               type="email"
               disabled={blocked}
               value={customer.email}
-              onChange={(event) =>
-                setCustomer({ ...customer, email: event.target.value })
-              }
+              onChange={(event) => {
+                setCustomer({ ...customer, email: event.target.value });
+                setContactId("");
+              }}
             />
           </div>
           <div className="space-y-1">
@@ -401,9 +475,10 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
               maxLength={30}
               disabled={blocked}
               value={customer.phone}
-              onChange={(event) =>
-                setCustomer({ ...customer, phone: event.target.value })
-              }
+              onChange={(event) => {
+                setCustomer({ ...customer, phone: event.target.value });
+                setContactId("");
+              }}
             />
           </div>
           <div className="space-y-1 sm:col-span-2">
@@ -435,6 +510,117 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
             </div>
           </dl>
         ) : null}
+        {quote ? (
+          <section className="space-y-3 rounded-md border p-4">
+            <h3 className="font-semibold">Formas de pagamento recebidas</h3>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={split}
+                disabled={blocked}
+                onChange={(e) => {
+                  setSplit(e.target.checked);
+                  setConfirmed(false);
+                  requestKey.current = null;
+                }}
+              />
+              Dividir entre formas de pagamento
+            </label>
+            {split ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {methods.map((m) => (
+                  <label className="grid gap-1 text-sm" key={m}>
+                    {methodLabels[m]} (R$)
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={parts[m] ?? ""}
+                      disabled={blocked}
+                      onChange={(e) => {
+                        setParts((p) => ({ ...p, [m]: e.target.value }));
+                        setConfirmed(false);
+                        requestKey.current = null;
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <label className="grid gap-1 text-sm">
+                Forma de pagamento
+                <select
+                  aria-label="Forma de pagamento"
+                  className="bg-background min-h-10 rounded-md border px-2"
+                  value={paymentMethod}
+                  disabled={blocked}
+                  onChange={(e) => {
+                    setPaymentMethod(e.target.value as MoneyMethod);
+                    setConfirmed(false);
+                    requestKey.current = null;
+                  }}
+                >
+                  <option value="">Selecione</option>
+                  {methods.map((m) => (
+                    <option key={m} value={m}>
+                      {methodLabels[m]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {cashPart > 0 ? (
+              <>
+                <label className="grid gap-1 text-sm">
+                  Dinheiro entregue pelo cliente (R$)
+                  <Input
+                    aria-label="Dinheiro entregue pelo cliente"
+                    type="number"
+                    min={cashPart}
+                    step="0.01"
+                    value={cashGiven}
+                    disabled={blocked}
+                    onChange={(e) => {
+                      setCashGiven(e.target.value);
+                      setConfirmed(false);
+                      requestKey.current = null;
+                    }}
+                  />
+                </label>
+                <p className="text-sm font-medium">
+                  Troco: {formatCurrency(Math.max(0, Number(cashGiven || 0) - cashPart))}
+                </p>
+              </>
+            ) : null}
+            {paymentLines.some((p) => p.method === "CARD") ? (
+              <label className="grid gap-1 text-sm">
+                Tarifa total do cartão (opcional, R$)
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={cardFee}
+                  disabled={blocked}
+                  onChange={(e) => {
+                    setCardFee(e.target.value);
+                    setConfirmed(false);
+                    requestKey.current = null;
+                  }}
+                />
+                <span className="text-muted-foreground text-xs">
+                  Deixe vazio se ainda não conhece a tarifa. O lucro ficará pendente até a
+                  conferência.
+                </span>
+              </label>
+            ) : null}
+            {!paymentsValid ? (
+              <p className="text-muted-foreground text-xs">
+                Selecione as formas recebidas, confira a soma e informe o dinheiro
+                entregue quando houver troco.
+              </p>
+            ) : null}
+          </section>
+        ) : null}
         <p className="text-muted-foreground text-sm">
           Sem cobrança online e sem entrega. Ao concluir, o estoque será baixado e a venda
           entrará nos totais da loja.
@@ -463,7 +649,9 @@ export function InStoreSaleForm({ initialVariants }: { initialVariants: SaleVari
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            disabled={blocked || quoting || !quote || !confirmed}
+            disabled={
+              blocked || quoting || !quote || !confirmed || !cashOpen || !paymentsValid
+            }
             onClick={completeSale}
           >
             {saving ? "Registrando..." : "Concluir venda presencial"}

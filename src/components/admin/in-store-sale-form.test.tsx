@@ -20,6 +20,9 @@ const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
 }));
+vi.mock("@/modules/operations/operations.actions", () => ({
+  searchContactsAction: vi.fn().mockResolvedValue({ ok: true, contacts: [] }),
+}));
 vi.mock("sonner", () => ({
   toast: { success: mocks.toastSuccess, error: mocks.toastError },
 }));
@@ -85,7 +88,10 @@ describe("formulário de venda presencial", () => {
       }),
     );
     expect(complete).toBeDisabled();
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.change(screen.getByLabelText("Forma de pagamento"), {
+      target: { value: "PIX" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Confirmo que/ }));
     fireEvent.click(complete);
     await screen.findByRole("alert");
     fireEvent.click(
@@ -204,7 +210,9 @@ describe("formulário de venda presencial", () => {
     );
     expect(mocks.toastSuccess).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeVisible();
-    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeEnabled());
+    await waitFor(() =>
+      expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeEnabled(),
+    );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByText("Venda: 0 itens")).toBeVisible();

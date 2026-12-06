@@ -1,3 +1,4 @@
+import { restoreStockCost } from "@/modules/operations/stock-cost";
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
@@ -19,6 +20,12 @@ import {
   type InStoreSaleInput,
 } from "./schemas";
 import { sellInStoreStock } from "./stock";
+import {
+  lockCashStore,
+  postSaleCash,
+  reverseSaleCash,
+} from "@/modules/operations/cash.service";
+import { contactForSale } from "@/modules/operations/contacts.service";
 
 const variantInclude = {
   inventory: true,
@@ -50,6 +57,7 @@ function toSaleVariant(
       variant.sku,
     sku: variant.sku,
     unitPrice: Number(variant.price ?? variant.product.basePrice),
+    unitCost: variant.averageCost == null ? null : Number(variant.averageCost),
     currency: variant.product.currency,
     categoryId: variant.product.categoryId,
     available: Math.max(
@@ -68,7 +76,9 @@ function toSaleVariant(
   };
 }
 
-export type SaleVariant = ReturnType<typeof toSaleVariant>;
+export type SaleVariant = Omit<ReturnType<typeof toSaleVariant>, "unitCost"> & {
+  unitCost?: number | null;
+};
 
 export async function searchSaleVariants(search = ""): Promise<SaleVariant[]> {
   const query = search.trim().slice(0, 120);
@@ -224,12 +234,21 @@ export async function createInStoreSale(actorId: string, input: InStoreSaleInput
     return await prisma.$transaction(
       async (tx) => {
         await assertAdmin(tx, actorId);
+        await lockCashStore(tx);
         const repeated = await tx.order.findUnique({ where: { idempotencyKey: key } });
         if (repeated) {
           verifyRepeatedSale(repeated, hash);
           return repeated;
         }
+        const stockIds = parsed.items.map((i) => i.variantId).sort();
+        await tx.$queryRaw(
+          Prisma.sql`SELECT "variantId" FROM inventory WHERE "variantId" IN (${Prisma.join(stockIds)}) ORDER BY "variantId" FOR UPDATE`,
+        );
         const quote = await prepareSale(tx, parsed);
+        if (quote.currency !== "BRL")
+          throw new Error(
+            "O caixa presencial desta loja opera em BRL. Confira a moeda dos produtos.",
+          );
         if (roundMoney(parsed.expectedTotal) !== quote.pricing.grandTotal)
           throw new Error(
             "O preço ou uma promoção mudou. Atualize os totais antes de concluir a venda.",
@@ -237,15 +256,29 @@ export async function createInStoreSale(actorId: string, input: InStoreSaleInput
         const discount = new Map(
           quote.pricing.lines.map((line) => [line.id, line.discount]),
         );
+        const contact = await contactForSale(tx, {
+          name: parsed.customerName || "Cliente presencial",
+          email: parsed.customerEmail,
+          phone: parsed.customerPhone,
+          contactId: parsed.customerContactId,
+        });
         const order = await tx.order.create({
           data: {
             storeId: STORE_ID,
             salesChannel: "IN_STORE",
             status: "DELIVERED",
             paymentStatus: "PAID",
-            customerName: parsed.customerName || "Cliente presencial",
-            customerEmail: parsed.customerEmail || null,
-            customerPhone: parsed.customerPhone || null,
+            customerName: parsed.customerContactId
+              ? contact!.name
+              : parsed.customerName || "Cliente presencial",
+            customerEmail: parsed.customerContactId
+              ? contact!.email
+              : parsed.customerEmail || null,
+            customerPhone: parsed.customerContactId
+              ? contact!.phone
+              : parsed.customerPhone || null,
+            customerContactId: contact?.id,
+            crmIndexedAt: new Date(),
             shippingAddress: Prisma.DbNull,
             subtotal: quote.pricing.subtotal,
             discountTotal: quote.pricing.discountTotal,
@@ -273,6 +306,7 @@ export async function createInStoreSale(actorId: string, input: InStoreSaleInput
                 variantName: line.variantName,
                 sku: line.sku,
                 unitPrice: line.unitPrice,
+                unitCost: line.unitCost,
                 quantity: line.quantity,
                 total: multiplyMoney(line.unitPrice, line.quantity),
                 discountTotal: discount.get(line.id) ?? 0,
@@ -290,6 +324,14 @@ export async function createInStoreSale(actorId: string, input: InStoreSaleInput
             orderId: order.id,
             actorId,
           });
+        await postSaleCash(
+          tx,
+          actorId,
+          order.id,
+          quote.pricing.grandTotal,
+          parsed.payments,
+          parsed.cashTendered,
+        );
         await tx.auditEvent.create({
           data: {
             event: "IN_STORE_SALE_COMPLETED",
@@ -329,6 +371,7 @@ export async function cancelInStoreSale(
   return prisma.$transaction(
     async (tx) => {
       await assertAdmin(tx, actorId);
+      await lockCashStore(tx);
       await tx.$queryRaw`SELECT "id" FROM "orders" WHERE "id" = ${orderId} AND "storeId" = ${STORE_ID} FOR UPDATE`;
       const order = await tx.order.findFirst({
         where: { id: orderId, storeId: STORE_ID, salesChannel: "IN_STORE" },
@@ -347,7 +390,9 @@ export async function cancelInStoreSale(
             "Uma variante desta venda foi excluída; o estoque precisa ser conferido antes do cancelamento.",
           );
         await restockStock(item.variantId, item.quantity, order.id, tx);
+        await restoreStockCost(tx, item.variantId, item.quantity, item.unitCost);
       }
+      await reverseSaleCash(tx, actorId, order.id, reason);
       const result = await tx.order.update({
         where: { id: order.id },
         data: { status: "CANCELED", paymentStatus: "CANCELED" },

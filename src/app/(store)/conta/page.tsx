@@ -43,6 +43,9 @@ export default async function AccountPage() {
         Meus condicionais e limites
       </Link>
 
+      <Link href="/conta/avisos" className="mt-4 ml-4 inline-block underline">
+        Meus avisos de reposição
+      </Link>
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <section className="space-y-2 rounded-lg border p-5">
           <h2 className="text-sm font-semibold">Dados pessoais</h2>

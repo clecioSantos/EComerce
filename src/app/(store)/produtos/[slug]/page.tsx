@@ -12,6 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { getRelatedProducts } from "@/modules/catalog/catalog.service";
 import { getProductBySlug } from "@/modules/products/product.service";
 import { getProductRating, listProductReviews } from "@/modules/reviews/review.service";
+import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,10 @@ export default async function ProductPage({
   const { slug } = await params;
   const product = await getProductBySlug(slug);
   if (!product || product.status !== "ACTIVE") notFound();
+  const notificationSettings = await prisma.notificationSettings.findUnique({
+    where: { storeId: "legacy-store" },
+    select: { whatsappEnabled: true },
+  });
 
   const [reviews, rating, related] = await Promise.all([
     listProductReviews(product.id),
@@ -123,7 +128,10 @@ export default async function ProductPage({
               ) : null}
             </div>
 
-            <PurchasePanel product={product} />
+            <PurchasePanel
+              product={product}
+              restockEnabled={notificationSettings?.whatsappEnabled ?? false}
+            />
 
             <Separator />
 

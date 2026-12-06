@@ -66,6 +66,14 @@ beforeAll(async () => {
       data: { email: `${prefix}@example.test`, role: "ADMIN", name: "Operador de teste" },
     })
   ).id;
+  if (
+    !(await prisma.cashSession.findFirst({
+      where: { storeId: "legacy-store", closedAt: null },
+    }))
+  )
+    await prisma.cashSession.create({
+      data: { storeId: "legacy-store", openedBy: actorId, openingAmount: 10000 },
+    });
   typeId = (await prisma.productType.create({ data: { name: prefix, slug: prefix } })).id;
 });
 afterAll(async () => {
@@ -319,11 +327,10 @@ describe("vendas presenciais: transações e concorrência real", () => {
       await prisma.inventoryMovement.count({ where: { referenceId: "rollback-test" } }),
     ).toBe(0);
   });
-  it("faz rollback do pedido inteiro quando uma reserva online vence no segundo item", async () => {
-    const ordered = [await variant(), await variant()].sort((a, b) =>
+  it("bloqueia todos os itens da venda antes de uma reserva online concorrente", async () => {
+    const [first, second] = [await variant(), await variant()].sort((a, b) =>
       a.id.localeCompare(b.id),
     );
-    const [first, second] = ordered;
     let release!: () => void;
     const reached = new Promise<void>((resolve) => {
       gate.reached = resolve;
@@ -333,33 +340,31 @@ describe("vendas presenciais: transações e concorrência real", () => {
     gate.resume = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const input = {
+    const local = createInStoreSale(actorId, {
       ...saleInput(first.id),
       expectedTotal: 200,
       items: [
         { variantId: first.id, quantity: 1 },
         { variantId: second.id, quantity: 1 },
       ],
-    };
-    const result = createInStoreSale(actorId, input).then(
-      () => "unexpected-success",
-      () => "rolled-back",
-    );
+    });
     await reached;
-    await createOrder(onlineInput(second));
+    const online = createOrder(onlineInput(second)).then(
+      () => "unexpected-success",
+      () => "insufficient",
+    );
     release();
-    expect(await result).toBe("rolled-back");
+    await local;
+    expect(await online).toBe("insufficient");
     gate.variantId = "";
     gate.reached = null;
     gate.resume = null;
-    expect(
-      (await prisma.inventory.findUniqueOrThrow({ where: { variantId: first.id } }))
-        .quantityOnHand,
-    ).toBe(1);
-    expect(await prisma.orderItem.count({ where: { variantId: first.id } })).toBe(0);
-    expect(await prisma.inventoryMovement.count({ where: { variantId: first.id } })).toBe(
-      0,
-    );
+    for (const v of [first, second])
+      expect(
+        (await prisma.inventory.findUniqueOrThrow({ where: { variantId: v.id } }))
+          .quantityOnHand,
+      ).toBe(0);
+    expect(await prisma.orderItem.count({ where: { variantId: first.id } })).toBe(1);
   });
   it("recalcula os preços no servidor e rejeita um total desatualizado", async () => {
     const item = await variant(2);

@@ -7,6 +7,9 @@ import { PurchasePanel } from "./purchase-panel";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/modules/cart/cart.actions", () => ({ addToCartAction: vi.fn() }));
+vi.mock("@/modules/operations/restock.actions", () => ({
+  subscribeRestockAction: vi.fn(),
+}));
 afterEach(cleanup);
 function variant(color: string, size: string): VariantDTO {
   return {

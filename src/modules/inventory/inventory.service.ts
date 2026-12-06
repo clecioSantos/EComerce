@@ -6,6 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
 import { InventoryError, type MovementType } from "./inventory";
+import { refreshStockSignals } from "@/modules/operations/stock-signals";
 
 /** PrismaClient ou um client de transação (para operações atômicas compostas). */
 export type DbClient = Prisma.TransactionClient;
@@ -162,6 +163,7 @@ export async function applyInventoryMovement(
         userId: input.userId ?? null,
       },
     });
+    await refreshStockSignals(db, [input.variantId]);
 
     return inventory;
   };
@@ -259,11 +261,17 @@ export async function updateInventoryValues(input: {
   allowBackorder: boolean;
 }) {
   return prisma.$transaction(async (tx) => {
-    const previous = await tx.inventory.findUnique({ where: { variantId: input.variantId } });
+    const previous = await tx.inventory.findUnique({
+      where: { variantId: input.variantId },
+    });
     if (!previous) throw new InventoryError("Estoque não encontrado para a variante.");
-    if (!input.allowBackorder &&
-        input.quantityOnHand < input.quantityReserved + input.quantityQuarantined) {
-      throw new InventoryError("Estoque físico insuficiente para as reservas e a conferência.");
+    if (
+      !input.allowBackorder &&
+      input.quantityOnHand < input.quantityReserved + input.quantityQuarantined
+    ) {
+      throw new InventoryError(
+        "Estoque físico insuficiente para as reservas e a conferência.",
+      );
     }
 
     // Compare-and-swap: um pedido simultâneo não deve ser sobrescrito pelo formulário.
@@ -287,7 +295,9 @@ export async function updateInventoryValues(input: {
       },
     });
     if (result.count !== 1) {
-      throw new InventoryError("O estoque foi alterado por outra operação. Atualize a página e tente novamente.");
+      throw new InventoryError(
+        "O estoque foi alterado por outra operação. Atualize a página e tente novamente.",
+      );
     }
     const before = {
       quantityOnHand: previous.quantityOnHand,

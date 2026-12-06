@@ -1,3 +1,4 @@
+import { restoreStockCost } from "@/modules/operations/stock-cost";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import Decimal from "decimal.js";
@@ -9,6 +10,9 @@ import { generateOrderNumber } from "@/modules/orders/order";
 import { getPaymentProvider } from "@/modules/payments/registry";
 import { prepareSale } from "@/modules/sales/sales.service";
 import { sellInStoreStock } from "@/modules/sales/stock";
+import { lockCashStore, postCash } from "@/modules/operations/cash.service";
+import type { MoneyMethod } from "@/modules/operations/money";
+import { refreshStockSignals } from "@/modules/operations/stock-signals";
 import { PUBLIC_STOREFRONT_STORE_ID as STORE_ID } from "@/modules/settings/appearance";
 import { cents, returnedLineAmount } from "./rules";
 import {
@@ -166,6 +170,7 @@ export async function receiveReturn(actorId: string, value: ReceiveReturnInput) 
     return await prisma.$transaction(
       async (tx) => {
         await assertAdmin(tx, actorId);
+        await lockCashStore(tx);
         await lockReturnOrder(tx, input.orderId);
         const repeated = await tx.returnCase.findUnique({
           where: { idempotencyKey: key },
@@ -258,6 +263,12 @@ export async function receiveReturn(actorId: string, value: ReceiveReturnInput) 
             await tx.$executeRaw`UPDATE inventory SET "quantityOnHand"="quantityOnHand"+${line.quantity}, "quantityQuarantined"="quantityQuarantined"+${quarantined}, "updatedAt"=NOW() WHERE "variantId"=${line.variantId}`;
           if (changed !== 1)
             throw new Error("Estoque não encontrado para uma peça devolvida.");
+          await restoreStockCost(
+            tx,
+            line.variantId,
+            line.quantity,
+            quote.order.items.find((i) => i.id === line.orderItemId)!.unitCost,
+          );
           const inventory = await tx.inventory.findUniqueOrThrow({
             where: { variantId: line.variantId },
           });
@@ -282,6 +293,17 @@ export async function receiveReturn(actorId: string, value: ReceiveReturnInput) 
         });
         if (quote.replacement) {
           const replacement = quote.replacement;
+          const refreshedCosts = new Map(
+            (
+              await tx.productVariant.findMany({
+                where: { id: { in: replacement.lines.map((l) => l.id) } },
+                select: { id: true, averageCost: true },
+              })
+            ).map((v) => [v.id, v.averageCost]),
+          );
+          for (const l of replacement.lines)
+            l.unitCost =
+              refreshedCosts.get(l.id) == null ? null : Number(refreshedCosts.get(l.id));
           const discounts = new Map(
             replacement.pricing.lines.map((l) => [l.id, l.discount]),
           );
@@ -294,6 +316,8 @@ export async function receiveReturn(actorId: string, value: ReceiveReturnInput) 
               customerName: quote.order.customerName,
               customerEmail: quote.order.customerEmail,
               customerPhone: quote.order.customerPhone,
+              customerContactId: quote.order.customerContactId,
+              crmIndexedAt: new Date(),
               status: "DELIVERED",
               paymentStatus: "PAID",
               subtotal: replacement.pricing.subtotal,
@@ -318,6 +342,7 @@ export async function receiveReturn(actorId: string, value: ReceiveReturnInput) 
                   variantName: l.variantName,
                   sku: l.sku,
                   unitPrice: l.unitPrice,
+                  unitCost: l.unitCost,
                   quantity: l.quantity,
                   total: new Decimal(l.unitPrice).mul(l.quantity).toNumber(),
                   discountTotal: discounts.get(l.id) ?? 0,
@@ -339,6 +364,22 @@ export async function receiveReturn(actorId: string, value: ReceiveReturnInput) 
             data: { replacementOrderId: newOrder.id },
           });
         }
+        if (settled && quote.balance !== 0)
+          await postCash(tx, {
+            actor: actorId,
+            kind: quote.balance > 0 ? "EXCHANGE" : "REFUND",
+            method: input.manualMethod,
+            amount: quote.balance,
+            note: input.settlementNote,
+            orderId: quote.order.id,
+            returnCaseId: record.id,
+            currency: quote.order.currency,
+            key: `return:${record.id}`,
+          });
+        await refreshStockSignals(
+          tx,
+          quote.lines.map((l) => l.variantId),
+        );
         await tx.auditEvent.create({
           data: {
             event: "RETURN_RECEIVED",
@@ -371,19 +412,40 @@ export async function receiveReturn(actorId: string, value: ReceiveReturnInput) 
   }
 }
 
-export async function settleReturnManually(actorId: string, id: string, note: string) {
+export async function settleReturnManually(
+  actorId: string,
+  id: string,
+  note: string,
+  method: MoneyMethod = "OTHER",
+) {
   if (note.trim().length < 3 || note.length > 500)
     throw new Error("Informe como o valor foi devolvido presencialmente.");
   return prisma.$transaction(async (tx) => {
     await assertAdmin(tx, actorId);
+    await lockCashStore(tx);
     const found = await tx.returnCase.findFirstOrThrow({
       where: { id, order: { storeId: STORE_ID } },
     });
     await lockReturnOrder(tx, found.orderId);
-    const record = await tx.returnCase.findUniqueOrThrow({ where: { id } });
+    const record = await tx.returnCase.findUniqueOrThrow({
+      where: { id },
+      include: { order: { select: { currency: true } } },
+    });
     if (record.settlementStatus === "SETTLED") return record;
     if (record.settlementMethod !== "MANUAL")
       throw new Error("Este acerto deve ser confirmado pela operadora.");
+    if (Number(record.balance) !== 0)
+      await postCash(tx, {
+        actor: actorId,
+        kind: Number(record.balance) > 0 ? "EXCHANGE" : "REFUND",
+        method,
+        amount: Number(record.balance),
+        note,
+        orderId: record.orderId,
+        returnCaseId: record.id,
+        currency: record.order.currency,
+        key: `return:${record.id}`,
+      });
     const updated = await tx.returnCase.update({
       where: { id },
       data: {
@@ -599,6 +661,7 @@ export async function inspectReturnLine(actorId: string, value: unknown) {
           ),
       },
     });
+    await refreshStockSignals(tx, [variantId]);
     await tx.auditEvent.create({
       data: {
         id: key,

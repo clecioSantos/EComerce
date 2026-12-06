@@ -61,6 +61,7 @@ export const receiveReturnSchema = returnQuoteSchema.safeExtend({
   }),
   settlementConfirmed: z.boolean().default(false),
   settlementNote: z.string().trim().max(500).default(""),
+  manualMethod: z.enum(["CASH", "PIX", "CARD", "OTHER"]).default("OTHER"),
 });
 export type ReturnQuoteInput = z.infer<typeof returnQuoteSchema>;
 export type ReceiveReturnInput = z.infer<typeof receiveReturnSchema>;

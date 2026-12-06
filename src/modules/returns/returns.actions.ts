@@ -66,12 +66,13 @@ const settleSchema = z.object({
   id: z.string().min(1).max(120),
   confirmed: z.literal(true),
   note: z.string().trim().max(500).default(""),
+  manualMethod: z.enum(["CASH", "PIX", "CARD", "OTHER"]).default("OTHER"),
 });
 export async function settleReturnAction(value: unknown) {
   try {
     const admin = await requireAdmin();
     const input = settleSchema.parse(value);
-    await settleReturnManually(admin.id, input.id, input.note);
+    await settleReturnManually(admin.id, input.id, input.note, input.manualMethod);
     refresh();
     return { ok: true as const };
   } catch (error) {

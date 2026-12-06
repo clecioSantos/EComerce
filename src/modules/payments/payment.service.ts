@@ -1,3 +1,4 @@
+import { restoreStockCost } from "@/modules/operations/stock-cost";
 import "server-only";
 
 import type { Payment } from "@/generated/prisma/client";
@@ -234,7 +235,14 @@ export async function refundPayment(params: {
   }
 
   const order = payment.order;
-  if (!order.conditionalCaseId && params.amount != null && params.amount !== Number(payment.amount)) throw new Error("Para reembolso parcial, selecione as peças no módulo Devoluções e trocas.");
+  if (
+    !order.conditionalCaseId &&
+    params.amount != null &&
+    params.amount !== Number(payment.amount)
+  )
+    throw new Error(
+      "Para reembolso parcial, selecione as peças no módulo Devoluções e trocas.",
+    );
   if (order.conditionalCaseId) {
     if (params.amount != null && params.amount !== Number(payment.amount))
       throw new Error("Reembolso parcial de condicional requer revisão do acerto.");
@@ -250,13 +258,16 @@ export async function refundPayment(params: {
   if (!orderValidation.valid) throw new Error(orderValidation.error);
   if (!order.refundPending) assertPaymentTransition(payment.status, "REFUNDED");
 
-  if (!order.conditionalCaseId) await prisma.$transaction(async tx => {
-    await tx.$queryRaw`SELECT id FROM orders WHERE id=${order.id} FOR UPDATE`;
-    await assertNoReturnMovements(tx, order.id, true);
-    const current = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
-    if (current.status === "CANCELED" || current.status === "EXPIRED") throw new Error("Pedido encerrado; confira o estorno antes de continuar.");
-    if (current.status !== "REFUNDED") await tx.order.update({ where: { id: order.id }, data: { refundPending: true } });
-  });
+  if (!order.conditionalCaseId)
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id=${order.id} FOR UPDATE`;
+      await assertNoReturnMovements(tx, order.id, true);
+      const current = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
+      if (current.status === "CANCELED" || current.status === "EXPIRED")
+        throw new Error("Pedido encerrado; confira o estorno antes de continuar.");
+      if (current.status !== "REFUNDED")
+        await tx.order.update({ where: { id: order.id }, data: { refundPending: true } });
+    });
 
   const provider = getPaymentProvider(payment.provider);
   const providerRefund = await provider.refund({
@@ -286,13 +297,18 @@ export async function refundPayment(params: {
       },
     });
 
-    for (const item of order.conditionalCaseId ? [] : [...order.items].sort((a,b) => (a.variantId ?? "").localeCompare(b.variantId ?? ""))) {
+    for (const item of order.conditionalCaseId
+      ? []
+      : [...order.items].sort((a, b) =>
+          (a.variantId ?? "").localeCompare(b.variantId ?? ""),
+        )) {
       if (!item.variantId) {
         throw new Error(
           `Item ${item.sku} sem variante vinculada; não é possível restaurar estoque.`,
         );
       }
       await restockStock(item.variantId, item.quantity, order.id, tx);
+      await restoreStockCost(tx, item.variantId, item.quantity, item.unitCost);
     }
 
     await tx.order.update({

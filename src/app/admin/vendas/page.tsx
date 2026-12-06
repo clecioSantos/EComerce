@@ -4,6 +4,7 @@ import { formatCurrency, formatDateTime } from "@/lib/format";
 import { InStoreSaleForm } from "@/components/admin/in-store-sale-form";
 import { Badge } from "@/components/ui/badge";
 import { listInStoreSales, searchSaleVariants } from "@/modules/sales/sales.service";
+import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Vendas presenciais" };
@@ -11,6 +12,10 @@ export const metadata = { title: "Vendas presenciais" };
 export default async function InStoreSalesPage() {
   await requireAdmin();
   const [variants, sales] = await Promise.all([searchSaleVariants(), listInStoreSales()]);
+  const cash = await prisma.cashSession.findFirst({
+    where: { storeId: "legacy-store", closedAt: null },
+    select: { id: true },
+  });
   return (
     <div className="space-y-8">
       <div>
@@ -20,7 +25,7 @@ export default async function InStoreSalesPage() {
           compras online.
         </p>
       </div>
-      <InStoreSaleForm initialVariants={variants} />
+      <InStoreSaleForm initialVariants={variants} cashOpen={Boolean(cash)} />
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Últimas vendas presenciais</h2>
         <div className="bg-background overflow-x-auto rounded-lg border">

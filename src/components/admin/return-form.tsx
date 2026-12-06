@@ -18,6 +18,7 @@ import { searchSaleVariantsAction } from "@/modules/sales/sales.actions";
 import type { SaleVariant } from "@/modules/sales/sales.service";
 import { groupSaleProducts, type SaleProduct } from "@/modules/sales/products";
 import { InStoreProductPicker } from "./in-store-product-picker";
+import { methods, methodLabels, type MoneyMethod } from "@/modules/operations/money";
 
 export interface ReturnableItem {
   id: string;
@@ -58,6 +59,7 @@ export function ReturnForm({
   const [confirmed, setConfirmed] = useState(false);
   const [settled, setSettled] = useState(false);
   const [note, setNote] = useState("");
+  const [manualMethod, setManualMethod] = useState<MoneyMethod>("PIX");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const [searching, startSearch] = useTransition();
@@ -119,6 +121,7 @@ export function ReturnForm({
             receivedConfirmed: true,
             settlementConfirmed: method === "MANUAL" && settled,
             settlementNote: note,
+            manualMethod,
           });
           if (!result.ok) {
             setError(result.error);
@@ -128,7 +131,15 @@ export function ReturnForm({
               result.pending
                 ? "Peças recebidas. O acerto financeiro está pendente abaixo."
                 : "Devolução / troca registrada com sucesso.",
-              { action: { label: "Ver registro", onClick: () => document.getElementById(result.id)?.scrollIntoView({ behavior: "smooth", block: "start" }) } },
+              {
+                action: {
+                  label: "Ver registro",
+                  onClick: () =>
+                    document
+                      .getElementById(result.id)
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                },
+              },
             );
             router.refresh();
             setQuantities({});
@@ -395,6 +406,27 @@ export function ReturnForm({
                 </label>
                 {settled ? (
                   <>
+                    <label className="grid gap-1 text-sm">
+                      Forma do acerto presencial
+                      <select
+                        aria-label="Forma do acerto presencial"
+                        className="bg-background h-10 rounded-md border px-2"
+                        value={manualMethod}
+                        onChange={(e) => {
+                          setManualMethod(e.target.value as MoneyMethod);
+                          requestKey.current = null;
+                        }}
+                      >
+                        {methods.map((m) => (
+                          <option key={m} value={m}>
+                            {methodLabels[m]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p className="text-muted-foreground text-xs">
+                      O valor será lançado no caixa aberto da loja.
+                    </p>
                     <Label htmlFor="return-settlement-note">
                       Comprovante / forma de acerto
                     </Label>

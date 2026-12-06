@@ -16,6 +16,7 @@ import { findVariantBySelection } from "@/modules/products/variant";
 import type { ProductDetailDTO } from "@/modules/products/types";
 import { initialProductVariant } from "@/modules/products/gallery";
 import { useProductMedia } from "./product-media-provider";
+import { RestockSignup } from "./restock-signup";
 
 interface AttributeOption {
   id: string;
@@ -23,7 +24,13 @@ interface AttributeOption {
   values: { id: string; value: string }[];
 }
 
-export function PurchasePanel({ product }: { product: ProductDetailDTO }) {
+export function PurchasePanel({
+  product,
+  restockEnabled = false,
+}: {
+  product: ProductDetailDTO;
+  restockEnabled?: boolean;
+}) {
   const media = useProductMedia();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -73,7 +80,7 @@ export function PurchasePanel({ product }: { product: ProductDetailDTO }) {
 
   const selectedVariant = useMemo(() => {
     const valueIds = Object.values(selection);
-    if (valueIds.length === 0) return null;
+    if (valueIds.length === 0) return variantIndex.length === 1 ? variantIndex[0] : null;
     return findVariantBySelection(variantIndex, valueIds) ?? null;
   }, [variantIndex, selection]);
 
@@ -109,6 +116,19 @@ export function PurchasePanel({ product }: { product: ProductDetailDTO }) {
 
   return (
     <div className="space-y-6">
+      {restockEnabled && selectedVariant && !canBuy ? (
+        <RestockSignup
+          key={selectedVariant.id}
+          variantId={selectedVariant.id}
+          label={
+            selectedVariant.attributes
+              .map((a) => `${a.attributeName}: ${a.value}`)
+              .join(" · ") ||
+            selectedVariant.name ||
+            selectedVariant.sku
+          }
+        />
+      ) : null}
       <div className="space-y-2">
         <Price
           value={selectedVariant?.price ?? product.basePrice}

@@ -1,3 +1,4 @@
+import { OrderFinance } from "@/components/admin/order-finance";
 import Link from "next/link";
 import { OrderInstallments } from "@/components/shared/order-installments";
 import { notFound } from "next/navigation";
@@ -98,10 +99,36 @@ export default async function AdminOrderDetailPage({
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        {!order.conditionalCaseId && order.type === "NORMAL" ? <section className="space-y-2 rounded-lg border p-4 md:col-span-2"><p className="text-sm">Devoluções registradas: {formatCurrency(Number(order.returnedTotal))} · Saldo da venda: {formatCurrency(Number(order.grandTotal) - Number(order.returnedTotal))}</p><Button variant="outline" render={<Link href={`/admin/devolucoes?pedido=${encodeURIComponent(order.number)}`} />}>Devolução / troca e histórico</Button></section> : null}
+        {!order.conditionalCaseId && order.type === "NORMAL" ? (
+          <section className="space-y-2 rounded-lg border p-4 md:col-span-2">
+            <p className="text-sm">
+              Devoluções registradas: {formatCurrency(Number(order.returnedTotal))} ·
+              Saldo da venda:{" "}
+              {formatCurrency(Number(order.grandTotal) - Number(order.returnedTotal))}
+            </p>
+            <Button
+              variant="outline"
+              render={
+                <Link
+                  href={`/admin/devolucoes?pedido=${encodeURIComponent(order.number)}`}
+                />
+              }
+            >
+              Devolução / troca e histórico
+            </Button>
+          </section>
+        ) : null}
         <section className="space-y-2 rounded-lg border p-5">
           <h2 className="text-sm font-semibold">Cliente</h2>
           <p className="text-sm">{order.customerName}</p>
+          {order.customerContactId ? (
+            <Link
+              className="text-sm underline"
+              href={`/admin/clientes/historico/${order.customerContactId}`}
+            >
+              Histórico do cliente
+            </Link>
+          ) : null}
           <p className="text-muted-foreground text-sm">{order.customerEmail}</p>
           {order.customerPhone ? (
             <p className="text-muted-foreground text-sm">{order.customerPhone}</p>
@@ -223,7 +250,12 @@ export default async function AdminOrderDetailPage({
             <span>{formatCurrency(Number(order.shippingTotal), order.currency)}</span>
           </div>
         ) : null}
-        {Number(order.financingTotal) > 0 ? <div className="flex justify-between"><span className="text-muted-foreground">Acréscimo do parcelamento</span><span>{formatCurrency(Number(order.financingTotal), order.currency)}</span></div> : null}
+        {Number(order.financingTotal) > 0 ? (
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Acréscimo do parcelamento</span>
+            <span>{formatCurrency(Number(order.financingTotal), order.currency)}</span>
+          </div>
+        ) : null}
         <Separator className="my-1" />
         <div className="flex justify-between text-base font-semibold">
           <span>Total</span>
@@ -232,13 +264,26 @@ export default async function AdminOrderDetailPage({
         <OrderInstallments terms={order.paymentTerms} />
       </section>
 
+      {order.currency === "BRL" ? (
+        <OrderFinance
+          orderId={order.id}
+          items={order.items.map((i) => ({
+            ...i,
+            unitCost: i.unitCost?.toString() ?? null,
+          }))}
+        />
+      ) : null}
       {order.notes ? (
         <section className="rounded-lg border p-5 text-sm">
           <h2 className="font-semibold">Observações</h2>
           <p className="mt-2 whitespace-pre-line">{order.notes}</p>
         </section>
       ) : null}
-      {inStore && order.status === "DELIVERED" && order.returns.length === 0 && !order.exchangeFor && !order.refundPending ? (
+      {inStore &&
+      order.status === "DELIVERED" &&
+      order.returns.length === 0 &&
+      !order.exchangeFor &&
+      !order.refundPending ? (
         <CancelInStoreSale orderId={order.id} />
       ) : null}
 

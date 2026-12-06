@@ -16,6 +16,7 @@ export const CART_COOKIE = "cart_session";
 const CART_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
 
 export const cartInclude = {
+  assistedSale: { include: { convertedOrder: { select: { status: true } } } },
   items: {
     orderBy: { createdAt: "asc" },
     include: {
@@ -88,7 +89,13 @@ export function mapCart(cart: CartWithItems): CartDTO {
       availableStock: inventory
         ? inventory.quantityOnHand -
           inventory.quantityReserved -
-          (inventory.quantityQuarantined ?? 0)
+          (inventory.quantityQuarantined ?? 0) +
+          (cart.assistedSale &&
+          (cart.assistedSale.status === "ACTIVE" ||
+            (cart.assistedSale.status === "CONVERTED" &&
+              cart.assistedSale.convertedOrder?.status === "PENDING"))
+            ? item.quantity
+            : 0)
         : null,
       allowBackorder: inventory?.allowBackorder ?? false,
     };
@@ -97,6 +104,15 @@ export function mapCart(cart: CartWithItems): CartDTO {
   const subtotal = roundMoney(items.reduce((total, item) => total + item.lineTotal, 0));
 
   return {
+    ...(cart.assistedSale
+      ? {
+          assistedSale: {
+            id: cart.assistedSale.id,
+            expiresAt: cart.assistedSale.expiresAt.toISOString(),
+            status: cart.assistedSale.status,
+          },
+        }
+      : {}),
     id: cart.id,
     currency: cart.currency,
     items,
@@ -126,6 +142,8 @@ async function getAgentHandoffCart() {
 }
 
 export async function getActiveCart(userId?: string | null) {
+  const assisted = await getActiveAssistedCart(userId);
+  if (assisted) return assisted;
   const agentCart = await getAgentHandoffCart();
   if (agentCart) return agentCart;
   if (userId) {
@@ -139,7 +157,36 @@ export async function getActiveCart(userId?: string | null) {
   const token = await readCartToken();
   if (!token) return null;
 
-  return prisma.cart.findUnique({ where: { sessionToken: token }, include: cartInclude });
+  return prisma.cart.findFirst({
+    where: { sessionToken: token, assistedSale: null },
+    include: cartInclude,
+  });
+}
+
+async function getActiveAssistedCart(userId?: string | null) {
+  if (!userId) return null;
+  const token = await readCartToken();
+  if (!token) return null;
+  return prisma.cart.findFirst({
+    where: {
+      sessionToken: token,
+      status: "ACTIVE",
+      assistedSale: {
+        claimedById: userId,
+        OR: [
+          { status: "ACTIVE", expiresAt: { gt: new Date() } },
+          { status: "CONVERTED", convertedOrder: { status: "PENDING" } },
+        ],
+      },
+    },
+    include: cartInclude,
+  });
+}
+async function assertMutableCart(cartId: string) {
+  if (await prisma.assistedSale.findUnique({ where: { cartId }, select: { id: true } }))
+    throw new Error(
+      "Os itens deste link estão reservados pelo vendedor e não podem ser alterados. Solicite outro link para mudar as opções.",
+    );
 }
 
 export async function getCartDTO(userId?: string | null): Promise<CartDTO> {
@@ -176,6 +223,10 @@ export async function getOrCreateUserCart(userId: string) {
  * do convidado — só pode ser chamado em Server Action ou Route Handler.
  */
 export async function getOrCreateCart(userId?: string | null) {
+  if (await getActiveAssistedCart(userId))
+    throw new Error(
+      "Finalize a venda reservada antes de adicionar outros produtos. Para alterar o link, fale com o vendedor.",
+    );
   const agentCart = await getAgentHandoffCart();
   if (agentCart) return agentCart;
   if (userId) {
@@ -195,7 +246,10 @@ export async function getOrCreateCart(userId?: string | null) {
     const existing = await prisma.cart.findUnique({
       where: { sessionToken: token },
     });
-    if (existing) return existing;
+    if (existing) {
+      await assertMutableCart(existing.id);
+      return existing;
+    }
   }
 
   const newToken = randomUUID();
@@ -219,6 +273,7 @@ export async function addItemToCart(params: {
   variantId: string;
   quantity: number;
 }) {
+  await assertMutableCart(params.cartId);
   const variant = await prisma.productVariant.findUnique({
     where: { id: params.variantId },
     select: {
@@ -262,6 +317,11 @@ export async function addItemToCart(params: {
 }
 
 export async function updateCartItemQuantity(cartItemId: string, quantity: number) {
+  const current = await prisma.cartItem.findUniqueOrThrow({
+    where: { id: cartItemId },
+    select: { cartId: true },
+  });
+  await assertMutableCart(current.cartId);
   if (quantity <= 0) {
     return prisma.cartItem.delete({ where: { id: cartItemId } });
   }
@@ -272,10 +332,16 @@ export async function updateCartItemQuantity(cartItemId: string, quantity: numbe
 }
 
 export async function removeCartItem(cartItemId: string) {
+  const current = await prisma.cartItem.findUniqueOrThrow({
+    where: { id: cartItemId },
+    select: { cartId: true },
+  });
+  await assertMutableCart(current.cartId);
   return prisma.cartItem.delete({ where: { id: cartItemId } });
 }
 
 export async function clearCart(cartId: string) {
+  await assertMutableCart(cartId);
   return prisma.cartItem.deleteMany({ where: { cartId } });
 }
 
@@ -297,8 +363,9 @@ export async function closeCart(
 export async function mergeGuestCartIntoUserCart(userId: string, guestToken: string) {
   const guestCart = await prisma.cart.findUnique({
     where: { sessionToken: guestToken },
-    include: { items: true },
+    include: { items: true, assistedSale: { select: { id: true } } },
   });
+  if (guestCart?.assistedSale) return;
   if (!guestCart || guestCart.items.length === 0) return;
 
   const userCart = await getOrCreateUserCart(userId);

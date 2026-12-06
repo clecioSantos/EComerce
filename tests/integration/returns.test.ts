@@ -112,6 +112,7 @@ function request(
     replacements: [],
     extraRefundAmount: 0,
     settlementMethod: "MANUAL",
+    manualMethod: "OTHER",
     receivedConfirmed: true,
     settlementConfirmed: false,
     settlementNote: "",
@@ -151,6 +152,14 @@ beforeAll(async () => {
   customerId = (
     await prisma.user.create({ data: { email: `${prefix}-customer@example.test` } })
   ).id;
+  if (
+    !(await prisma.cashSession.findFirst({
+      where: { storeId: "legacy-store", closedAt: null },
+    }))
+  )
+    await prisma.cashSession.create({
+      data: { storeId: "legacy-store", openedBy: actorId, openingAmount: 10000 },
+    });
   typeId = (await prisma.productType.create({ data: { name: prefix, slug: prefix } })).id;
 });
 afterAll(async () => {
@@ -159,6 +168,7 @@ afterAll(async () => {
     select: { id: true },
   });
   const ids = orders.map((o) => o.id);
+  await prisma.cashEntry.deleteMany({ where: { orderId: { in: ids } } });
   await prisma.returnLine.deleteMany({ where: { returnCase: { orderId: { in: ids } } } });
   await prisma.returnCase.deleteMany({ where: { orderId: { in: ids } } });
   await prisma.auditEvent.deleteMany({ where: { actorUserId: actorId } });

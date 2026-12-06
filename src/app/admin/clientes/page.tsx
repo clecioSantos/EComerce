@@ -30,6 +30,9 @@ export default async function AdminCustomersPage({
         </p>
       </div>
 
+      <Link href="/admin/clientes/historico" className="inline-block underline">
+        Histórico unificado de clientes e vendas presenciais
+      </Link>
       <form className="flex flex-wrap items-end gap-4 text-sm" method="get">
         <label className="grid gap-2">
           Buscar cliente

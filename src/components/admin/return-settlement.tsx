@@ -10,6 +10,7 @@ import {
   refundReturnAction,
   settleReturnAction,
 } from "@/modules/returns/returns.actions";
+import { methods, methodLabels, type MoneyMethod } from "@/modules/operations/money";
 
 export function ReturnSettlement({
   id,
@@ -24,6 +25,7 @@ export function ReturnSettlement({
   const [pending, start] = useTransition();
   const [confirmed, setConfirmed] = useState(false);
   const [note, setNote] = useState("");
+  const [manualMethod, setManualMethod] = useState<MoneyMethod>("PIX");
   const [error, setError] = useState("");
   const gateway = method === "GATEWAY";
   return (
@@ -40,6 +42,22 @@ export function ReturnSettlement({
       ) : (
         <div className="space-y-1">
           <Label htmlFor={`settlement-note-${id}`}>Como o acerto foi realizado</Label>
+          <label className="grid gap-1 text-sm">
+            Forma do acerto presencial
+            <select
+              aria-label="Forma do acerto presencial"
+              className="bg-background h-10 rounded-md border px-2"
+              value={manualMethod}
+              disabled={pending}
+              onChange={(e) => setManualMethod(e.target.value as MoneyMethod)}
+            >
+              {methods.map((m) => (
+                <option key={m} value={m}>
+                  {methodLabels[m]}
+                </option>
+              ))}
+            </select>
+          </label>
           <Input
             id={`settlement-note-${id}`}
             value={note}
@@ -73,7 +91,7 @@ export function ReturnSettlement({
           start(async () => {
             setError("");
             const action = gateway ? refundReturnAction : settleReturnAction;
-            const result = await action({ id, note, confirmed: true });
+            const result = await action({ id, note, confirmed: true, manualMethod });
             if (!result.ok) {
               setError(result.error);
               toast.error(result.error);

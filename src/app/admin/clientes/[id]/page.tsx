@@ -63,6 +63,9 @@ export default async function CustomerDetailPage({
           </p>
         ))}
       </section>
+      <Link href={`/admin/clientes/historico/${id}`} className="inline-block underline">
+        Compras, devoluções e preferências do cliente
+      </Link>
       <CustomerCapacity summary={summary} admin />
       <Button
         className="min-h-11 px-4"
@@ -100,20 +103,28 @@ export default async function CustomerDetailPage({
           </label>
           <CustomerConditionalLimits
             useStoreLimits={p?.useStoreLimits ?? true}
-            profile={p ? {
-              maxOpenAmount: Number(p.maxOpenAmount),
-              maxOpenUnits: p.maxOpenUnits,
-              maxCaseAmount: Number(p.maxCaseAmount),
-              maxCaseUnits: p.maxCaseUnits,
-              maxOpenCases: p.maxOpenCases,
-            } : null}
-            policy={summary.policy ? {
-              maxOpenAmount: Number(summary.policy.maxOpenAmount),
-              maxOpenUnits: summary.policy.maxOpenUnits,
-              maxCaseAmount: Number(summary.policy.maxCaseAmount),
-              maxCaseUnits: summary.policy.maxCaseUnits,
-              maxOpenCases: summary.policy.maxOpenCases,
-            } : null}
+            profile={
+              p
+                ? {
+                    maxOpenAmount: Number(p.maxOpenAmount),
+                    maxOpenUnits: p.maxOpenUnits,
+                    maxCaseAmount: Number(p.maxCaseAmount),
+                    maxCaseUnits: p.maxCaseUnits,
+                    maxOpenCases: p.maxOpenCases,
+                  }
+                : null
+            }
+            policy={
+              summary.policy
+                ? {
+                    maxOpenAmount: Number(summary.policy.maxOpenAmount),
+                    maxOpenUnits: summary.policy.maxOpenUnits,
+                    maxCaseAmount: Number(summary.policy.maxCaseAmount),
+                    maxCaseUnits: summary.policy.maxCaseUnits,
+                    maxOpenCases: summary.policy.maxOpenCases,
+                  }
+                : null
+            }
           />
           <Field
             name="eligibleUntil"

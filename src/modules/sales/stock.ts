@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { InventoryError } from "@/modules/inventory/inventory";
+import { refreshStockSignals } from "@/modules/operations/stock-signals";
 
 /** Uses the same inventory row lock as online reservations; never sells a reserved unit or a backorder. */
 export async function sellInStoreStock(
@@ -37,4 +38,5 @@ export async function sellInStoreStock(
       reason: "Venda presencial concluída",
     },
   });
+  await refreshStockSignals(tx, [input.variantId]);
 }

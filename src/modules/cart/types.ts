@@ -22,6 +22,7 @@ export interface CartItemDTO {
 }
 
 export interface CartDTO {
+  assistedSale?: { id: string; expiresAt: string; status: string };
   id: string;
   currency: string;
   items: CartItemDTO[];
