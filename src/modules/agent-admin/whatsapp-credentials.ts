@@ -17,7 +17,7 @@ export async function agentWhatsAppCredentials(
 ): Promise<WhatsAppCredentials> {
   if (process.env.AGENT_EMBEDDED !== "true")
     throw new Error(
-      "O reaproveitamento automático requer o agente integrado à loja. Use a conexão manual para um serviço externo.",
+      "Configure o agente integrado da loja antes de ativar os avisos de reposição.",
     );
   // The binding comes from our store, never from form data or an arbitrary phone number.
   const rows = await db.$queryRaw<{ phoneId: string | null; encryptedToken: string }[]>`

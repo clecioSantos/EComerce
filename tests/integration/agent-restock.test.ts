@@ -24,11 +24,8 @@ let actor: string, user: string, type: string, originalBinding: string | null;
 const encrypt = (value: string) => encryptAgentToken(value, Buffer.from(master, "hex"));
 const settings = {
   enabled: true,
-  useAgent: true,
-  phoneId: "",
   template: "reposicao_teste",
   language: "pt_BR",
-  apiVersion: "v27.0",
 };
 beforeAll(async () => {
   vi.stubEnv("AGENT_EMBEDDED", "true");
@@ -126,7 +123,7 @@ it("reutiliza somente o agente vinculado, sem copiar ou expor segredos", async (
     apiVersion: "v23.0",
   });
   const state = await notificationState();
-  expect(state).toMatchObject({ source: "agent", ready: true, effectivePhoneId: phone });
+  expect(state).toMatchObject({ready:true});
   for (const secret of [
     "agent-local-token",
     "agent-local-app-secret",
@@ -232,30 +229,62 @@ it("não envia com vínculo ausente ou token ilegível", async () => {
   expect(state.problem).toContain("Não foi possível ler");
   expect(state.problem).not.toContain("invalid-ciphertext");
 });
-it("mantém conexão manual independente e exige modelo aprovado", async () => {
+it("ignora credenciais separadas antigas e alterações de conexão enviadas pelo formulário", async () => {
   await expect(
     saveNotificationSettings(actor, { ...settings, template: "" }),
   ).rejects.toThrow("modelo");
-  await saveNotificationSettings(actor, {
-    ...settings,
-    useAgent: false,
-    phoneId: "8888888888888",
-    token: "manual-local-token",
-    appSecret: "manual-local-secret",
-    verifyToken: "manual-local-verify",
+  await prisma.notificationSettings.update({
+    where: { storeId: "legacy-store" },
+    data: {
+      whatsappPhoneId: "8888888888888",
+      whatsappToken: "legacy-token",
+      whatsappAppSecret: "legacy-secret",
+      whatsappVerifyToken: "legacy-verify",
+    },
   });
-  expect(await notificationState()).toMatchObject({ source: "manual", ready: true });
-  const job = await queue();
+  // The previous test left the agent token unreadable. Legacy credentials must not provide a fallback.
+  const job = await queue(),
+    fake = vi.fn();
+  expect((await notificationState()).ready).toBe(false);
+  expect(await processNotificationJobs({ fetchImpl: fake })).toEqual({ processed: 0 });
+  expect(fake).not.toHaveBeenCalled();
+  await prisma.$executeRaw`UPDATE agent_stores SET whatsapp_token_enc=${encrypt("only-agent-token")} WHERE id=${agentId}::uuid`;
   await processNotificationJobs({
     fetchImpl: async (url, init) => {
-      expect(String(url)).toContain("v27.0/8888888888888/messages");
+      expect(String(url)).toBe(`https://graph.facebook.com/v23.0/${phone}/messages`);
       expect((init!.headers as Record<string, string>).Authorization).toBe(
-        "Bearer manual-local-token",
+        "Bearer only-agent-token",
       );
-      return Response.json({ messages: [{ id: `prefix-manual-${job.id}` }] });
+      return Response.json({ messages: [{ id: `${prefix}-exclusive-agent` }] });
     },
   });
   expect(
     (await prisma.notificationJob.findUniqueOrThrow({ where: { id: job.id } })).status,
   ).toBe("SENT");
+  await saveNotificationSettings(actor, {
+    ...settings,
+    source: "manual",
+    useAgent: false,
+    phoneId: "7777777777777",
+    token: "injected-token",
+    appSecret: "injected-secret",
+    verifyToken: "injected-verify",
+    apiVersion: "v99.0",
+  });
+  expect(await notificationState()).toMatchObject({ ready: true });
+  expect(
+    await prisma.notificationSettings.findUniqueOrThrow({
+      where: { storeId: "legacy-store" },
+    }),
+  ).toMatchObject({
+    whatsappPhoneId: "",
+    whatsappToken: null,
+    whatsappAppSecret: null,
+    whatsappVerifyToken: null,
+  });
+  expect(await agentWhatsAppCredentials()).toMatchObject({
+    phoneId: phone,
+    token: "only-agent-token",
+    apiVersion: "v23.0",
+  });
 });

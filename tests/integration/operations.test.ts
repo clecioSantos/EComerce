@@ -1,5 +1,16 @@
 import { randomUUID, createHmac } from "node:crypto";
-import { beforeAll, afterAll, it, expect } from "vitest";
+import { beforeAll, afterAll, it, expect, vi } from "vitest";
+// The full store-operations suite uses a fake agent connection; the actual binding,
+// credential rotation and isolation are tested against PostgreSQL in agent-restock.test.ts.
+vi.mock("@/modules/agent-admin/whatsapp-credentials", () => ({
+  agentWhatsAppCredentials: async () => ({
+    phoneId: "123456789012",
+    token: "fake-token-never-send",
+    appSecret: "local-app-secret",
+    verifyToken: "local-verify",
+    apiVersion: "v27.0",
+  }),
+}));
 import { prisma } from "@/lib/db/prisma";
 import {
   openCash,
@@ -76,13 +87,8 @@ beforeAll(async () => {
   await openCash(actor, 100, randomUUID());
   await saveNotificationSettings(actor, {
     enabled: true,
-    phoneId: "123456789012",
     template: "estoque_teste",
     language: "pt_BR",
-    apiVersion: "v27.0",
-    token: "fake-token-never-send",
-    appSecret: "local-app-secret",
-    verifyToken: "local-verify",
   });
 });
 afterAll(async () => {

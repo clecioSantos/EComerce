@@ -3,8 +3,6 @@ import { randomUUID, createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { getEnv } from "@/lib/env";
-import { encryptSecret, decryptSecret, deriveKey } from "@/lib/crypto";
 import { PUBLIC_STOREFRONT_STORE_ID as STORE } from "@/modules/settings/appearance";
 import {
   agentWhatsAppCredentials,
@@ -13,8 +11,6 @@ import {
 import { assertOperator } from "./cash.service";
 import { tokenHash, unsubscribeToken } from "./stock-signals";
 
-const key = () =>
-  deriveKey(getEnv().PAYMENT_TOKEN_ENCRYPTION_KEY ?? getEnv().AUTH_SECRET);
 export function normalizeWhatsApp(value: string) {
   const p = value.replace(/\D/g, "");
   const n = p.length === 10 || p.length === 11 ? `55${p}` : p;
@@ -24,138 +20,57 @@ export function normalizeWhatsApp(value: string) {
 }
 export const notificationSettingsSchema = z.object({
   enabled: z.boolean(),
-  useAgent: z.boolean().optional(),
-  phoneId: z
-    .string()
-    .regex(/^\d{6,25}$/)
-    .or(z.literal("")),
   template: z
     .string()
     .regex(/^[a-z0-9_]{1,100}$/)
     .or(z.literal("")),
   language: z.string().regex(/^[a-z]{2}(?:_[A-Z]{2})?$/),
-  apiVersion: z.string().regex(/^v\d{2}\.0$/),
-  token: z.string().max(4096).default(""),
-  appSecret: z.string().max(512).default(""),
-  verifyToken: z.string().max(256).default(""),
 });
-type StoredCredentials = {
-  whatsappPhoneId: string;
-  whatsappToken: string | null;
-  whatsappAppSecret: string | null;
-  whatsappVerifyToken: string | null;
-  whatsappApiVersion: string;
-};
-async function resolveCredentials(
-  s: StoredCredentials,
-  db?: Pick<Prisma.TransactionClient, "$queryRaw">,
-): Promise<WhatsAppCredentials> {
-  if (!s.whatsappPhoneId) return agentWhatsAppCredentials(db);
-  if (!s.whatsappToken || !s.whatsappAppSecret || !s.whatsappVerifyToken)
-    throw new Error(
-      "Configure as credenciais da conexão manual ou selecione a conexão do agente.",
-    );
-  try {
-    return {
-      phoneId: s.whatsappPhoneId,
-      token: decryptSecret(s.whatsappToken, key()),
-      appSecret: decryptSecret(s.whatsappAppSecret, key()),
-      verifyToken: decryptSecret(s.whatsappVerifyToken, key()),
-      apiVersion: s.whatsappApiVersion,
-    };
-  } catch {
-    throw new Error(
-      "Não foi possível ler as credenciais manuais do WhatsApp. Confira a chave de criptografia do servidor.",
-    );
-  }
-}
 export async function notificationState() {
-  const s = await prisma.notificationSettings.findUnique({ where: { storeId: STORE } });
-  let effective: WhatsAppCredentials | null = null,
+  const settings = await prisma.notificationSettings.findUnique({
+    where: { storeId: STORE },
+  });
+  let ready = false,
     problem = "";
   try {
-    effective = await resolveCredentials(
-      s ?? {
-        whatsappPhoneId: "",
-        whatsappToken: null,
-        whatsappAppSecret: null,
-        whatsappVerifyToken: null,
-        whatsappApiVersion: "v27.0",
-      },
-    );
+    await agentWhatsAppCredentials();
+    ready = true;
   } catch (e) {
-    problem = e instanceof Error ? e.message : "Conexão indisponível.";
+    problem = e instanceof Error ? e.message : "Conexão do agente indisponível.";
   }
   return {
-    enabled: s?.whatsappEnabled ?? false,
-    source: s?.whatsappPhoneId ? ("manual" as const) : ("agent" as const),
-    ready: Boolean(effective),
+    enabled: settings?.whatsappEnabled ?? false,
+    ready,
     problem,
-    effectivePhoneId: effective?.phoneId ?? "",
-    effectiveApiVersion: effective?.apiVersion ?? "",
-    phoneId: s?.whatsappPhoneId ?? "",
-    template: s?.whatsappTemplate ?? "",
-    language: s?.whatsappLanguage ?? "pt_BR",
-    apiVersion: s?.whatsappApiVersion ?? "v27.0",
-    hasToken: Boolean(s?.whatsappToken),
-    hasAppSecret: Boolean(s?.whatsappAppSecret),
-    hasVerifyToken: Boolean(s?.whatsappVerifyToken),
+    template: settings?.whatsappTemplate ?? "",
+    language: settings?.whatsappLanguage ?? "pt_BR",
   };
 }
 export async function saveNotificationSettings(actor: string, value: unknown) {
   const p = notificationSettingsSchema.parse(value);
   return prisma.$transaction(async (tx) => {
     await assertOperator(tx, actor);
-    const old = await tx.notificationSettings.findUnique({ where: { storeId: STORE } });
-    const useAgent = p.useAgent ?? !p.phoneId;
-    const token = p.token ? encryptSecret(p.token, key()) : old?.whatsappToken,
-      appSecret = p.appSecret
-        ? encryptSecret(p.appSecret, key())
-        : old?.whatsappAppSecret,
-      verifyToken = p.verifyToken
-        ? encryptSecret(p.verifyToken, key())
-        : old?.whatsappVerifyToken;
     if (p.enabled) {
       if (!p.template)
         throw new Error(
           "Informe o modelo de reposição aprovado na Meta antes de ativar os avisos.",
         );
-      if (!useAgent && !p.phoneId)
-        throw new Error("Informe o Phone Number ID da conexão manual.");
-      await resolveCredentials(
-        {
-          whatsappPhoneId: useAgent ? "" : p.phoneId,
-          whatsappToken: token ?? null,
-          whatsappAppSecret: appSecret ?? null,
-          whatsappVerifyToken: verifyToken ?? null,
-          whatsappApiVersion: p.apiVersion,
-        },
-        tx,
-      );
+      await agentWhatsAppCredentials(tx);
     }
+    const data = {
+      whatsappEnabled: p.enabled,
+      whatsappTemplate: p.template,
+      whatsappLanguage: p.language,
+      // Old independent credentials are never used, and are removed on the next save.
+      whatsappPhoneId: "",
+      whatsappToken: null,
+      whatsappAppSecret: null,
+      whatsappVerifyToken: null,
+    };
     await tx.notificationSettings.upsert({
       where: { storeId: STORE },
-      create: {
-        storeId: STORE,
-        whatsappEnabled: p.enabled,
-        whatsappPhoneId: useAgent ? "" : p.phoneId,
-        whatsappTemplate: p.template,
-        whatsappLanguage: p.language,
-        whatsappApiVersion: p.apiVersion,
-        whatsappToken: token,
-        whatsappAppSecret: appSecret,
-        whatsappVerifyToken: verifyToken,
-      },
-      update: {
-        whatsappEnabled: p.enabled,
-        whatsappPhoneId: useAgent ? "" : p.phoneId,
-        whatsappTemplate: p.template,
-        whatsappLanguage: p.language,
-        whatsappApiVersion: p.apiVersion,
-        whatsappToken: token,
-        whatsappAppSecret: appSecret,
-        whatsappVerifyToken: verifyToken,
-      },
+      create: { storeId: STORE, ...data },
+      update: data,
     });
     await tx.auditEvent.create({
       data: {
@@ -163,12 +78,7 @@ export async function saveNotificationSettings(actor: string, value: unknown) {
         entity: "Store",
         entityId: STORE,
         actorUserId: actor,
-        metadata: {
-          enabled: p.enabled,
-          source: useAgent ? "agent" : "manual",
-          phoneId: useAgent ? "" : p.phoneId,
-          template: p.template,
-        },
+        metadata: { enabled: p.enabled, source: "agent", template: p.template },
       },
     });
   });
@@ -266,7 +176,7 @@ export async function processNotificationJobs(
   if (!settings?.whatsappEnabled) return { processed: 0 };
   let credentials: WhatsAppCredentials;
   try {
-    credentials = await resolveCredentials(settings);
+    credentials = await agentWhatsAppCredentials();
   } catch {
     return { processed: 0 };
   }
@@ -465,7 +375,7 @@ export async function verifyNotificationWebhook(url: URL) {
   if (!s || url.searchParams.get("hub.mode") !== "subscribe") return null;
   let credentials: WhatsAppCredentials;
   try {
-    credentials = await resolveCredentials(s);
+    credentials = await agentWhatsAppCredentials();
   } catch {
     return null;
   }
@@ -482,7 +392,7 @@ export async function processNotificationStatuses(
   if (!s || !signature) return false;
   let credentials: WhatsAppCredentials;
   try {
-    credentials = await resolveCredentials(s);
+    credentials = await agentWhatsAppCredentials();
   } catch {
     return false;
   }
