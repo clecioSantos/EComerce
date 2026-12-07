@@ -1777,6 +1777,9 @@ model NotificationSettings {
   whatsappEnabled Boolean @default(false)
   whatsappPhoneId String @default("")
   whatsappTemplate String @default("")
+  whatsappTemplateStatus String @default("UNCONFIGURED")
+  whatsappTemplateCheckedAt DateTime?
+  whatsappTemplateConnection String?
   whatsappLanguage String @default("pt_BR")
   whatsappApiVersion String @default("v27.0")
   whatsappToken String?

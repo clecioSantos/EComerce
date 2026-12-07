@@ -1,5 +1,9 @@
 import { randomUUID, randomInt, createHmac } from "node:crypto";
 import { beforeAll, afterAll, it, expect, vi } from "vitest";
+vi.mock("@/modules/operations/restock-template.service", async (original) => ({
+  ...(await original<typeof import("@/modules/operations/restock-template.service")>()),
+  prepareRestockTemplate: async () => true,
+}));
 import { prisma } from "@/lib/db/prisma";
 import { encryptAgentToken } from "../../agent-service/src/token-crypto";
 import { agentWhatsAppCredentials } from "@/modules/agent-admin/whatsapp-credentials";
@@ -116,6 +120,8 @@ it("reutiliza somente o agente vinculado, sem copiar ou expor segredos", async (
     whatsappToken: null,
     whatsappAppSecret: null,
     whatsappVerifyToken: null,
+    whatsappTemplate: "bora_reposicao_pt_br_v1",
+    whatsappLanguage: "pt_BR",
   });
   expect(await agentWhatsAppCredentials()).toMatchObject({
     phoneId: phone,
@@ -123,7 +129,7 @@ it("reutiliza somente o agente vinculado, sem copiar ou expor segredos", async (
     apiVersion: "v23.0",
   });
   const state = await notificationState();
-  expect(state).toMatchObject({ready:true});
+  expect(state).toMatchObject({ ready: true });
   for (const secret of [
     "agent-local-token",
     "agent-local-app-secret",
@@ -226,13 +232,10 @@ it("não envia com vínculo ausente ou token ilegível", async () => {
   await prisma.$executeRaw`UPDATE agent_stores SET whatsapp_token_enc='invalid-ciphertext' WHERE id=${agentId}::uuid`;
   const state = await notificationState();
   expect(state.ready).toBe(false);
-  expect(state.problem).toContain("Não foi possível ler");
+  expect(state.problem).toContain("Conecte o WhatsApp");
   expect(state.problem).not.toContain("invalid-ciphertext");
 });
 it("ignora credenciais separadas antigas e alterações de conexão enviadas pelo formulário", async () => {
-  await expect(
-    saveNotificationSettings(actor, { ...settings, template: "" }),
-  ).rejects.toThrow("modelo");
   await prisma.notificationSettings.update({
     where: { storeId: "legacy-store" },
     data: {
@@ -281,6 +284,8 @@ it("ignora credenciais separadas antigas e alterações de conexão enviadas pel
     whatsappToken: null,
     whatsappAppSecret: null,
     whatsappVerifyToken: null,
+    whatsappTemplate: "bora_reposicao_pt_br_v1",
+    whatsappLanguage: "pt_BR",
   });
   expect(await agentWhatsAppCredentials()).toMatchObject({
     phoneId: phone,

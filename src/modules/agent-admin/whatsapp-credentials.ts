@@ -6,6 +6,7 @@ import { PUBLIC_STOREFRONT_STORE_ID as STORE } from "@/modules/settings/appearan
 
 export type WhatsAppCredentials = {
   phoneId: string;
+  wabaId?: string | null;
   token: string;
   appSecret: string;
   verifyToken: string;
@@ -20,8 +21,10 @@ export async function agentWhatsAppCredentials(
       "Configure o agente integrado da loja antes de ativar os avisos de reposição.",
     );
   // The binding comes from our store, never from form data or an arbitrary phone number.
-  const rows = await db.$queryRaw<{ phoneId: string | null; encryptedToken: string }[]>`
-    SELECT a.whatsapp_phone_id AS "phoneId", a.whatsapp_token_enc AS "encryptedToken"
+  const rows = await db.$queryRaw<
+    { phoneId: string | null; encryptedToken: string; wabaId: string | null }[]
+  >`
+    SELECT a.whatsapp_phone_id AS "phoneId", a.whatsapp_token_enc AS "encryptedToken", a.waba_id AS "wabaId"
     FROM stores s JOIN agent_stores a ON a.id::text=s."agentServiceId"
     WHERE s.id=${STORE}
   `;
@@ -46,7 +49,14 @@ export async function agentWhatsAppCredentials(
   try {
     const token = decryptAgentToken(agent.encryptedToken, Buffer.from(master, "hex"));
     if (!token) throw new Error("Empty token");
-    return { phoneId: agent.phoneId, token, appSecret, verifyToken, apiVersion };
+    return {
+      phoneId: agent.phoneId,
+      wabaId: agent.wabaId,
+      token,
+      appSecret,
+      verifyToken,
+      apiVersion,
+    };
   } catch {
     throw new Error(
       "Não foi possível ler o token do agente. Confira a chave de criptografia ou reconecte o WhatsApp no menu do agente.",

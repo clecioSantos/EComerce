@@ -11,6 +11,10 @@ vi.mock("@/modules/agent-admin/whatsapp-credentials", () => ({
     apiVersion: "v27.0",
   }),
 }));
+vi.mock("@/modules/operations/restock-template.service", async (original) => ({
+  ...(await original<typeof import("@/modules/operations/restock-template.service")>()),
+  prepareRestockTemplate: async () => true,
+}));
 import { prisma } from "@/lib/db/prisma";
 import {
   openCash,

@@ -177,8 +177,6 @@ export async function operationAction(operation: string, input: unknown) {
       case "notifications":
         await saveNotificationSettings(actor, {
           enabled: p.enabled === "on",
-          template: p.template ?? "",
-          language: p.language ?? "pt_BR",
         });
         break;
       case "retryNotification": {

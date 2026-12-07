@@ -3,13 +3,27 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/prisma";
 import { formatDateTime } from "@/lib/format";
-import { getEnv } from "@/lib/env";
 import { syncStockSignals } from "@/modules/operations/stock-signals";
 import { notificationState } from "@/modules/operations/notifications.service";
 import {
   OperationForm,
   OperationField as Field,
 } from "@/components/admin/operation-form";
+const jobLabels: Record<string, string> = {
+  PENDING: "Aguardando envio",
+  PROCESSING: "Enviando",
+  SENT: "Enviado",
+  FAILED: "Falha no envio",
+  UNKNOWN: "Aguardando confirmação",
+  CANCELED: "Cancelado",
+};
+const deliveryLabels: Record<string, string> = {
+  sent: "Enviado",
+  delivered: "Entregue",
+  read: "Lido",
+  failed: "Falha na entrega",
+  retry_pending: "Nova tentativa solicitada",
+};
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Reposição e avisos WhatsApp" };
 export default async function ReplenishmentPage() {
@@ -124,32 +138,7 @@ export default async function ReplenishmentPage() {
           Registrar mercadorias recebidas
         </Link>
       </section>
-      <details className="bg-background rounded-lg border p-5">
-        <summary className="cursor-pointer text-lg font-semibold">
-          Configuração do WhatsApp da reposição ·{" "}
-          {settings.enabled ? "Ativado" : "Desativado"}
-        </summary>
-        <div className="mt-4 space-y-4">
-          <p className="text-muted-foreground text-sm">
-            Use um modelo aprovado na Meta com três variáveis de texto no corpo:
-            produto/variante, URL do produto e URL para cancelar o aviso. Exemplo: “O
-            produto {"{{1}}"} voltou. Confira {"{{2}}"}. Cancelar aviso: {"{{3}}"}”. O
-            cliente precisa solicitar o aviso e dar aceite no produto.
-          </p>
-          <RestockSettingsForm settings={settings} />
-          <p className="text-sm break-all">
-            Webhook da Meta:{" "}
-            <code>
-              {getEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}/api/webhooks/whatsapp
-            </code>
-          </p>
-          <p className="text-muted-foreground text-xs">
-            Esse endpoint também mantém o agente de vendas existente. A rotina de
-            manutenção envia a fila e recebe os status da Meta. Credenciais ficam cifradas
-            no servidor e não são exibidas novamente.
-          </p>
-        </div>
-      </details>
+      <RestockSettingsForm settings={settings} />
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Fila e histórico de mensagens</h2>
         {jobs.length === 0 ? (
@@ -170,8 +159,11 @@ export default async function ReplenishmentPage() {
                 </p>
                 <p className="text-sm">
                   {job.subscription.user.name ?? "Cliente"} · +
-                  {job.subscription.recipient} · {job.status}
-                  {status ? ` / Meta: ${status}` : ""}
+                  {job.subscription.recipient} ·{" "}
+                  {jobLabels[job.status] ?? "Aguardando confirmação"}
+                  {status
+                    ? ` · ${deliveryLabels[status] ?? "Aguardando confirmação"}`
+                    : ""}
                 </p>
                 <p className="text-muted-foreground text-xs">
                   Criado {formatDateTime(job.createdAt)} · {job.attempts} tentativa(s).{" "}

@@ -8,6 +8,12 @@ import {
   agentWhatsAppCredentials,
   type WhatsAppCredentials,
 } from "@/modules/agent-admin/whatsapp-credentials";
+import {
+  RESTOCK_TEMPLATE,
+  RESTOCK_LANGUAGE,
+  prepareRestockTemplate,
+  templateConnection,
+} from "./restock-template.service";
 import { assertOperator } from "./cash.service";
 import { tokenHash, unsubscribeToken } from "./stock-signals";
 
@@ -20,52 +26,43 @@ export function normalizeWhatsApp(value: string) {
 }
 export const notificationSettingsSchema = z.object({
   enabled: z.boolean(),
-  template: z
-    .string()
-    .regex(/^[a-z0-9_]{1,100}$/)
-    .or(z.literal("")),
-  language: z.string().regex(/^[a-z]{2}(?:_[A-Z]{2})?$/),
 });
 export async function notificationState() {
   const settings = await prisma.notificationSettings.findUnique({
     where: { storeId: STORE },
   });
   let ready = false,
-    problem = "";
+    problem = "",
+    status = settings?.whatsappTemplateStatus ?? "UNCONFIGURED";
   try {
-    await agentWhatsAppCredentials();
+    const c = await agentWhatsAppCredentials();
     ready = true;
-  } catch (e) {
-    problem = e instanceof Error ? e.message : "Conexão do agente indisponível.";
+    if (settings?.whatsappTemplateConnection !== templateConnection(c))
+      status = "PREPARING";
+  } catch {
+    problem = "Conecte o WhatsApp da loja para habilitar os avisos.";
   }
-  return {
-    enabled: settings?.whatsappEnabled ?? false,
-    ready,
-    problem,
-    template: settings?.whatsappTemplate ?? "",
-    language: settings?.whatsappLanguage ?? "pt_BR",
-  };
+  return { enabled: settings?.whatsappEnabled ?? false, ready, problem, status };
 }
 export async function saveNotificationSettings(actor: string, value: unknown) {
   const p = notificationSettingsSchema.parse(value);
   return prisma.$transaction(async (tx) => {
     await assertOperator(tx, actor);
-    if (p.enabled) {
-      if (!p.template)
-        throw new Error(
-          "Informe o modelo de reposição aprovado na Meta antes de ativar os avisos.",
-        );
-      await agentWhatsAppCredentials(tx);
-    }
+    if (p.enabled) await agentWhatsAppCredentials(tx);
+    const previous = await tx.notificationSettings.findUnique({
+      where: { storeId: STORE },
+    });
     const data = {
       whatsappEnabled: p.enabled,
-      whatsappTemplate: p.template,
-      whatsappLanguage: p.language,
-      // Old independent credentials are never used, and are removed on the next save.
+      whatsappTemplate: RESTOCK_TEMPLATE,
+      whatsappLanguage: RESTOCK_LANGUAGE,
       whatsappPhoneId: "",
       whatsappToken: null,
       whatsappAppSecret: null,
       whatsappVerifyToken: null,
+      ...(p.enabled && !previous?.whatsappEnabled
+        ? { whatsappTemplateStatus: "PREPARING", whatsappTemplateCheckedAt: null }
+        : {}),
     };
     await tx.notificationSettings.upsert({
       where: { storeId: STORE },
@@ -78,11 +75,12 @@ export async function saveNotificationSettings(actor: string, value: unknown) {
         entity: "Store",
         entityId: STORE,
         actorUserId: actor,
-        metadata: { enabled: p.enabled, source: "agent", template: p.template },
+        metadata: { enabled: p.enabled, source: "agent" },
       },
     });
   });
 }
+
 export async function subscribeRestock(
   userId: string,
   variantId: string,
@@ -180,6 +178,8 @@ export async function processNotificationJobs(
   } catch {
     return { processed: 0 };
   }
+  if (!(await prepareRestockTemplate(credentials, { fetchImpl: options.fetchImpl })))
+    return { processed: 0 };
   // A crashed sender may have reached Meta. Never automatically resend an ambiguous request.
   await prisma.notificationJob.updateMany({
     where: { status: "PROCESSING", lockedUntil: { lt: new Date() } },
@@ -274,6 +274,7 @@ export async function processNotificationJobs(
         `https://graph.facebook.com/${credentials.apiVersion}/${credentials.phoneId}/messages`,
         {
           method: "POST",
+          redirect: "error",
           headers: {
             Authorization: `Bearer ${credentials.token}`,
             "Content-Type": "application/json",
@@ -284,8 +285,8 @@ export async function processNotificationJobs(
             type: "template",
             biz_opaque_callback_data: `${job.id}:${job.attemptKey}`,
             template: {
-              name: settings.whatsappTemplate,
-              language: { code: settings.whatsappLanguage },
+              name: RESTOCK_TEMPLATE,
+              language: { code: RESTOCK_LANGUAGE },
               components: [
                 {
                   type: "body",
