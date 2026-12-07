@@ -15,6 +15,11 @@ vi.mock("@/modules/operations/restock-template.service", async (original) => ({
   ...(await original<typeof import("@/modules/operations/restock-template.service")>()),
   prepareRestockTemplate: async () => true,
 }));
+import {
+  applyInventoryMovement,
+  updateInventoryValues,
+} from "@/modules/inventory/inventory.service";
+import { maintainOperations } from "@/modules/operations/maintenance";
 import { prisma } from "@/lib/db/prisma";
 import {
   openCash,
@@ -526,4 +531,86 @@ it("um link antigo de cancelamento não alcança uma nova inscrição", async ()
       .status,
   ).toBe("WAITING");
   await cancelRestock(user, second.id);
+});
+
+it("recebe sem fornecedor, normaliza campo vazio e não cria cadastro obrigatório", async () => {
+  const v = await variant(0),
+    input = { ...receipt(v.id, 2, 20), supplierId: undefined },
+    supplierCount = await prisma.supplier.count();
+  const first = await receivePurchase(actor, input),
+    repeated = await receivePurchase(actor, { ...input, supplierId: "" });
+  expect(first.id).toBe(repeated.id);
+  expect(first.supplierId).toBeNull();
+  expect(await prisma.supplier.count()).toBe(supplierCount);
+  expect(
+    (await prisma.inventory.findUniqueOrThrow({ where: { variantId: v.id } }))
+      .quantityOnHand,
+  ).toBe(2);
+  expect(
+    await prisma.inventoryMovement.count({
+      where: { referenceId: first.id, type: "IN" },
+    }),
+  ).toBe(1);
+});
+it("valida um fornecedor escolhido sem deixar de permitir entrada sem vínculo", async () => {
+  const v = await variant(0),
+    archived = await saveSupplier(actor, {
+      name: "Fornecedor opcional arquivado",
+      active: false,
+    });
+  await expect(
+    receivePurchase(actor, { ...receipt(v.id), supplierId: archived.id }),
+  ).rejects.toThrow();
+  expect(
+    (await prisma.inventory.findUniqueOrThrow({ where: { variantId: v.id } }))
+      .quantityOnHand,
+  ).toBe(0);
+  expect(
+    (await receivePurchase(actor, { ...receipt(v.id), supplierId: null })).supplierId,
+  ).toBeNull();
+});
+it("avisa automaticamente após recebimento sem fornecedor, movimento de entrada ou ajuste manual", async () => {
+  for (const kind of ["receipt", "movement", "manual"]) {
+    const v = await variant(0),
+      sub = await subscribeRestock(user, v.id, "11999999999", true);
+    if (kind === "receipt")
+      await receivePurchase(actor, { ...receipt(v.id, 1, 10), supplierId: null });
+    else if (kind === "movement")
+      await applyInventoryMovement({
+        variantId: v.id,
+        type: "IN",
+        quantity: 1,
+        userId: actor,
+        reason: "Reposição simples",
+      });
+    else
+      await updateInventoryValues({
+        variantId: v.id,
+        quantityOnHand: 1,
+        quantityReserved: 0,
+        quantityOnConditional: 0,
+        quantityQuarantined: 0,
+        reorderLevel: 1,
+        allowBackorder: false,
+      });
+    const job = await prisma.notificationJob.findUniqueOrThrow({
+      where: {
+        subscriptionId_generation: { subscriptionId: sub.id, generation: sub.generation },
+      },
+    });
+    expect(job.status).toBe("PENDING");
+    let sent = 0;
+    const fetchImpl: typeof fetch = async (_url, init) => {
+      const payload = JSON.parse(String(init!.body));
+      if (payload.template.components[0].parameters[0].text.includes(v.sku)) sent++;
+      return Response.json({ messages: [{ id: `${prefix}-${randomUUID()}` }] });
+    };
+    await maintainOperations({ fetchImpl });
+    expect(sent).toBe(1);
+    await maintainOperations({ fetchImpl });
+    expect(sent).toBe(1);
+    expect(
+      (await prisma.notificationJob.findUniqueOrThrow({ where: { id: job.id } })).status,
+    ).toBe("SENT");
+  }
 });

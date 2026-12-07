@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -17,7 +18,7 @@ export function PurchaseReceiptForm({
   const router = useRouter(),
     key = useRef<string | null>(null);
   const [lines, setLines] = useState<BasketLine[]>([]),
-    [supplier, setSupplier] = useState(suppliers[0]?.id ?? ""),
+    [supplier, setSupplier] = useState(""),
     [invoice, setInvoice] = useState(""),
     [freight, setFreight] = useState("0"),
     [notes, setNotes] = useState(""),
@@ -72,27 +73,36 @@ export function PurchaseReceiptForm({
     >
       <h2 className="text-lg font-semibold">Receber mercadorias</h2>
       <fieldset disabled={pending} className="min-w-0 space-y-4">
+        <details className="rounded-md border p-3">
+          <summary className="cursor-pointer text-sm">
+            Vincular fornecedor (opcional)
+          </summary>
+          <div className="mt-3 space-y-3">
+            <label className="grid min-w-0 gap-1 text-sm">
+              Fornecedor (opcional)
+              <select
+                aria-label="Fornecedor (opcional)"
+                className="bg-background min-h-10 w-full min-w-0 rounded-md border px-3"
+                value={supplier}
+                onChange={(e) => {
+                  setSupplier(e.target.value);
+                  reset();
+                }}
+              >
+                <option value="">Não vincular fornecedor</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Link href="/admin/fornecedores" className="text-sm underline">
+              Gerenciar fornecedores
+            </Link>
+          </div>
+        </details>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid min-w-0 gap-1 text-sm">
-            Fornecedor
-            <select
-              aria-label="Fornecedor"
-              className="bg-background min-h-10 w-full min-w-0 rounded-md border px-3"
-              value={supplier}
-              required
-              onChange={(e) => {
-                setSupplier(e.target.value);
-                reset();
-              }}
-            >
-              <option value="">Selecione</option>
-              {suppliers.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
           <label className="grid min-w-0 gap-1 text-sm">
             Nota / referência
             <Input
@@ -141,9 +151,8 @@ export function PurchaseReceiptForm({
         </label>
         <p className="font-semibold">Total recebido: {formatCurrency(total)}</p>
         <p className="text-muted-foreground text-xs">
-          O frete é distribuído pela quantidade recebida. Estoque antigo sem custo
-          cadastrado continuará marcado como desconhecido até a regularização. Este
-          registro não paga o fornecedor automaticamente.
+          O frete é distribuído pela quantidade recebida. Custos não informados ficam
+          identificados no relatório financeiro.
         </p>
         <label className="flex items-start gap-2 text-sm">
           <input
@@ -157,7 +166,6 @@ export function PurchaseReceiptForm({
           type="submit"
           disabled={
             !confirmed ||
-            !supplier ||
             !lines.length ||
             lines.some((l) => l.purchaseCost === "" || l.purchaseCost == null)
           }

@@ -1582,7 +1582,7 @@ model PurchaseReceipt {
   id String @id @default(cuid())
   number String @unique
   storeId String @default("legacy-store")
-  supplierId String
+  supplierId String?
   actorUserId String
   invoice String?
   freight Decimal @default(0) @db.Decimal(12,2)
@@ -1592,7 +1592,7 @@ model PurchaseReceipt {
   idempotencyKey String @unique
   requestHash String
   store Store @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  supplier Supplier? @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   lines PurchaseReceiptLine[]
   @@index([storeId, receivedAt])
   @@index([supplierId])

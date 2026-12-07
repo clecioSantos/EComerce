@@ -8,9 +8,9 @@ Vendas, cancelamentos e acertos presenciais de devoluções/trocas geram lançam
 
 ## Fornecedores e recebimentos
 
-Cadastre o fornecedor em **Fornecedores**. Em **Entrada de mercadorias**, selecione as variantes (inclusive sem estoque), quantidades, custo unitário e frete. Confirme o recebimento físico para atualizar o estoque. O frete é rateado pela quantidade, preservando os centavos, e integra o custo médio ponderado sobre o estoque físico, inclusive reservas e quarentena. O recebimento não efetua pagamento ao fornecedor.
+Em **Entrada de mercadorias**, selecione as variantes (inclusive sem estoque), quantidades, custo unitário e frete. O recebimento funciona sem nenhum fornecedor cadastrado. Se quiser registrar a origem, abra **Vincular fornecedor (opcional)** e escolha um cadastro de **Fornecedores**. Confirme o recebimento físico para atualizar o estoque. O frete é rateado pela quantidade, preservando os centavos, e integra o custo médio ponderado sobre o estoque físico, inclusive reservas e quarentena. O recebimento não efetua pagamento ao fornecedor.
 
-Se houver estoque antigo com custo desconhecido, o recebimento conserva essa indicação. Regularize o custo atual em **Custos e lucro**, com justificativa. Vendas guardam o custo na baixa física; entradas futuras não alteram vendas anteriores. Cancelamentos e devoluções recompõem o custo médio usando o custo histórico das peças devolvidas. Corrigir custo histórico exige ação explícita no pedido.
+Se houver estoque antigo com custo desconhecido, o recebimento conserva essa indicação. Se quiser acompanhar o lucro, informe o custo atual em **Custos e lucro**, com justificativa. Esse dado é adicional e não bloqueia reposições nem avisos. Vendas guardam o custo na baixa física; entradas futuras não alteram vendas anteriores. Cancelamentos e devoluções recompõem o custo médio usando o custo histórico das peças devolvidas. Corrigir custo histórico exige ação explícita no pedido.
 
 ## Resultado e clientes
 
@@ -38,9 +38,9 @@ O webhook permanece o mesmo do agente: `https://SEU_DOMINIO/api/webhooks/whatsap
 
 Ative os avisos após configurar a conta. O cliente autenticado escolhe a variante esgotada, informa seu WhatsApp e dá aceite. Pode gerenciar até 20 avisos ativos em **Minha conta → Meus avisos de reposição**, ou cancelar pelo link da mensagem. A inscrição é específica da combinação escolhida e não reserva produtos.
 
-Ao repor estoque, a manutenção cria um único trabalho por inscrição/ciclo. O envio usa bloqueio entre processos e revalida a disponibilidade. HTTP 429 permite novas tentativas limitadas. Resposta perdida ou falha ambígua fica **UNKNOWN**, sem reenvio automático. Confirmações da Meta são validadas com HMAC e atualizam entrega/leitura. Para reprocessar um trabalho com falha, confira primeiro na Meta e registre justificativa no admin, pois um reenvio pode duplicar mensagem.
+Ao repor estoque por recebimento, movimento de entrada ou ajuste manual, a operação cria um único trabalho por inscrição/ciclo. A rotina automática também identifica reposições feitas pela edição do produto. Não é necessário abrir a tela de reposição, aprovar envios ou informar um fornecedor. O envio usa bloqueio entre processos e revalida a disponibilidade. HTTP 429 permite novas tentativas limitadas. Resposta perdida ou falha ambígua fica **UNKNOWN**, sem reenvio automático. Confirmações da Meta são validadas com HMAC e atualizam entrega/leitura. Para reprocessar um trabalho com falha, confira primeiro na Meta e registre justificativa no admin, pois um reenvio pode duplicar mensagem.
 
-A rotina inicia com o servidor e executa a cada minuto. Também pode ser acionada em `GET/POST /api/internal/operations`, usando a mesma autenticação `CRON_SECRET` dos outros endpoints internos. Em runtimes sem processo persistente, agende esse endpoint. `OPERATIONS_WORKER_DISABLED=true` desativa somente a rotina automática. Não configure credenciais reais nos testes: os testes de WhatsApp usam transporte simulado.
+A rotina inicia com o servidor e executa a cada minuto. Falhas na indexação de clientes ou na manutenção de links não impedem os envios de reposição. Também pode ser acionada em `GET/POST /api/internal/operations`, usando a mesma autenticação `CRON_SECRET` dos outros endpoints internos. Em runtimes sem processo persistente, agende esse endpoint. `OPERATIONS_WORKER_DISABLED=true` desativa somente a rotina automática. Não configure credenciais reais nos testes: os testes de WhatsApp usam transporte simulado.
 
 ## Validação
 

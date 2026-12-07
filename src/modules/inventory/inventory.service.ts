@@ -299,6 +299,7 @@ export async function updateInventoryValues(input: {
         "O estoque foi alterado por outra operação. Atualize a página e tente novamente.",
       );
     }
+    await refreshStockSignals(tx, [input.variantId]);
     const before = {
       quantityOnHand: previous.quantityOnHand,
       quantityReserved: previous.quantityReserved,

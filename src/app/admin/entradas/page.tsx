@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/prisma";
 import { formatCurrency, formatDateTime } from "@/lib/format";
@@ -31,21 +30,14 @@ export default async function ReceiptsPage() {
         Recebimentos atualizam o estoque físico e o custo médio. Valores de vendas antigas
         permanecem registrados no momento da venda.
       </p>
-      <Link className="underline" href="/admin/fornecedores">
-        Gerenciar fornecedores
-      </Link>
-      {suppliers.length ? (
-        <PurchaseReceiptForm suppliers={suppliers} />
-      ) : (
-        <p className="rounded-md border p-4">
-          Cadastre um fornecedor ativo para começar.
-        </p>
-      )}
+      <PurchaseReceiptForm suppliers={suppliers} />
       <h2 className="text-lg font-semibold">Últimos recebimentos</h2>
       {receipts.map((r) => (
         <details key={r.id} className="bg-background min-w-0 rounded-lg border p-4">
           <summary className="cursor-pointer font-medium break-words">
-            {r.number} · {r.supplier.name} · {formatCurrency(Number(r.total))}
+            {r.number}
+            {r.supplier ? ` · ${r.supplier.name}` : ""} ·{" "}
+            {formatCurrency(Number(r.total))}
           </summary>
           <div className="mt-3 space-y-2 text-sm break-words">
             <p>
@@ -59,7 +51,7 @@ export default async function ReceiptsPage() {
                   unitário {formatCurrency(Number(l.unitCost))} · Custo médio após
                   entrada:{" "}
                   {l.averageCost == null
-                    ? "Pendente de custo legado"
+                    ? "Custo não informado"
                     : formatCurrency(Number(l.averageCost))}
                 </li>
               ))}

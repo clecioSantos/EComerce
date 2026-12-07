@@ -21,7 +21,12 @@ export const supplierSchema = z.object({
 });
 export const receiptSchema = z
   .object({
-    supplierId: z.string().min(1),
+    supplierId: z
+      .string()
+      .trim()
+      .max(120)
+      .nullish()
+      .transform((v) => v || null),
     invoice: z.string().trim().max(100).default(""),
     notes: z.string().trim().max(1000).default(""),
     freight: money.default(0),
@@ -80,9 +85,10 @@ export async function receivePurchase(actor: string, value: unknown) {
           throw new Error("Chave de recebimento reutilizada com outros dados.");
         return repeated;
       }
-      await tx.supplier.findFirstOrThrow({
-        where: { id: p.supplierId, storeId: STORE, active: true },
-      });
+      if (p.supplierId)
+        await tx.supplier.findFirstOrThrow({
+          where: { id: p.supplierId, storeId: STORE, active: true },
+        });
       const ids = p.items.map((i) => i.variantId).sort();
       await tx.$queryRaw(
         Prisma.sql`SELECT "variantId" FROM inventory WHERE "variantId" IN (${Prisma.join(ids)}) ORDER BY "variantId" FOR UPDATE`,

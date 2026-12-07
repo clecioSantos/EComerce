@@ -3,12 +3,42 @@ import { expireAssistedSales } from "./assisted-sales.service";
 import { indexHistoricalCustomers } from "./contacts.service";
 import { syncStockSignals } from "./stock-signals";
 import { processNotificationJobs } from "./notifications.service";
-export async function maintainOperations() {
-  const expiredLinks = await expireAssistedSales(),
-    indexedCustomers = await indexHistoricalCustomers(50),
-    scannedVariants = await syncStockSignals(),
-    notifications = await processNotificationJobs();
-  return { expiredLinks, indexedCustomers, scannedVariants, ...notifications };
+export async function maintainOperations(options: { fetchImpl?: typeof fetch } = {}) {
+  const failures: string[] = [];
+  // Customer indexing or expired links must never prevent restock deliveries.
+  const housekeeping = await Promise.allSettled([
+    expireAssistedSales(),
+    indexHistoricalCustomers(50),
+  ]);
+  const counts = housekeeping.map((result, index) => {
+    if (result.status === "fulfilled") return result.value;
+    failures.push(index === 0 ? "expiredLinks" : "customerHistory");
+    return 0;
+  });
+  let scannedVariants = 0,
+    processed = 0;
+  try {
+    scannedVariants = await syncStockSignals();
+  } catch {
+    failures.push("stockSignals");
+  }
+  try {
+    processed = (await processNotificationJobs(options)).processed;
+  } catch {
+    failures.push("notifications");
+  }
+  if (failures.length)
+    console.error(
+      "[operations] Etapas serão repetidas no próximo ciclo:",
+      failures.join(", "),
+    );
+  return {
+    expiredLinks: counts[0],
+    indexedCustomers: counts[1],
+    scannedVariants,
+    processed,
+    ...(failures.length ? { failures } : {}),
+  };
 }
 export function startOperationsWorker() {
   if (

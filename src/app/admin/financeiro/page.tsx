@@ -86,7 +86,7 @@ export default async function FinancePage({
           </strong>
         </div>
         <div className="bg-background rounded-lg border p-4">
-          <p className="text-sm">Pedidos com dados de custo / tarifa pendentes</p>
+          <p className="text-sm">Vendas com custo ou tarifa não informados</p>
           <strong>{report.rows.filter((r) => r.profit == null).length}</strong>
         </div>
       </section>
@@ -123,17 +123,19 @@ export default async function FinancePage({
                     {formatCurrency(r.revenue, r.currency)}
                   </td>
                   <td className="pr-3 whitespace-nowrap">
-                    {r.costKnown ? formatCurrency(r.productCost, r.currency) : "Pendente"}
+                    {r.costKnown
+                      ? formatCurrency(r.productCost, r.currency)
+                      : "Não informado"}
                   </td>
                   <td className="pr-3 whitespace-nowrap">
-                    {r.feesKnown ? formatCurrency(r.fees, r.currency) : "Pendente"}
+                    {r.feesKnown ? formatCurrency(r.fees, r.currency) : "Não informado"}
                   </td>
                   <td className="pr-3 whitespace-nowrap">
                     {formatCurrency(r.expenses, r.currency)}
                   </td>
                   <td className="whitespace-nowrap">
                     {r.profit == null
-                      ? "Dados incompletos"
+                      ? "Custo ou tarifa não informados"
                       : formatCurrency(r.profit, r.currency)}
                   </td>
                 </tr>
@@ -171,10 +173,12 @@ export default async function FinancePage({
                   <td className="pr-3">{r.units}</td>
                   <td className="pr-3 whitespace-nowrap">{formatCurrency(r.netSales)}</td>
                   <td className="pr-3 whitespace-nowrap">
-                    {r.known ? formatCurrency(r.cost) : "Pendente"}
+                    {r.known ? formatCurrency(r.cost) : "Não informado"}
                   </td>
                   <td className="whitespace-nowrap">
-                    {r.grossMargin == null ? "Pendente" : formatCurrency(r.grossMargin)}
+                    {r.grossMargin == null
+                      ? "Não informado"
+                      : formatCurrency(r.grossMargin)}
                   </td>
                 </tr>
               ))}
