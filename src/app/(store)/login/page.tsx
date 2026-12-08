@@ -40,9 +40,6 @@ export default async function LoginPage({
           Criar conta
         </Link>
       </p>
-      <p className="text-muted-foreground mt-4 text-center text-xs">
-        Ambiente de desenvolvimento: admin@ecommerce.local / admin12345
-      </p>
     </div>
   );
 }
