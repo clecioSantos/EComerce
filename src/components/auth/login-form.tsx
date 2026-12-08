@@ -9,11 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { loginAction } from "@/modules/customers/auth.actions";
+import Link from "next/link";
+import { safeAuthRedirect } from "@/lib/auth/options";
 
 export function LoginForm({ callbackUrl = "/conta" }: { callbackUrl?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const { register, handleSubmit } = useForm<{ email: string; password: string }>();
 
   const onSubmit = handleSubmit((values) => {
@@ -22,10 +25,11 @@ export function LoginForm({ callbackUrl = "/conta" }: { callbackUrl?: string }) 
       const result = await loginAction(values);
       if (result.ok) {
         toast.success("Bem-vindo de volta!");
-        router.push(callbackUrl);
+        router.push(safeAuthRedirect(callbackUrl));
         router.refresh();
       } else {
         setError(result.error ?? "Não foi possível entrar.");
+        setNeedsVerification(Boolean(result.needsVerification));
       }
     });
   });
@@ -40,7 +44,19 @@ export function LoginForm({ callbackUrl = "/conta" }: { callbackUrl?: string }) 
         <Label htmlFor="password">Senha</Label>
         <Input id="password" type="password" required {...register("password")} />
       </div>
-      {error ? <p className="text-destructive text-sm">{error}</p> : null}
+      <Link href="/esqueci-minha-senha" className="block text-sm underline">
+        Esqueci minha senha
+      </Link>
+      {error ? (
+        <p role="alert" className="text-destructive text-sm">
+          {error}
+        </p>
+      ) : null}
+      {needsVerification ? (
+        <Link href="/confirmar-email" className="block text-sm underline">
+          Reenviar confirmação de e-mail
+        </Link>
+      ) : null}
       <Button type="submit" className="w-full" disabled={pending}>
         {pending ? "Entrando..." : "Entrar"}
       </Button>

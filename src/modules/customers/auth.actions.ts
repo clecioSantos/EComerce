@@ -4,18 +4,23 @@ import { AuthError } from "next-auth";
 import { revalidatePath } from "next/cache";
 
 import { signIn, signOut } from "@/auth";
-import { hashPassword } from "@/lib/auth/password";
-import { prisma } from "@/lib/db/prisma";
+import { headers } from "next/headers";
+import { EmailNotVerifiedError } from "@/lib/auth/errors";
+import { googleConfigured, safeAuthRedirect } from "@/lib/auth/options";
 import {
-  mergeGuestCartIntoUserCart,
-  readCartToken,
-} from "@/modules/cart/cart.service";
+  allowEmailAuthRequest,
+  EmailAuthError,
+  registerPendingCustomer,
+} from "./email-auth.service";
+import { prisma } from "@/lib/db/prisma";
+import { mergeGuestCartIntoUserCart, readCartToken } from "@/modules/cart/cart.service";
 
 import { loginSchema, registerCustomerSchema } from "./schemas";
 
 export interface AuthActionResult {
   ok: boolean;
   error?: string;
+  needsVerification?: boolean;
 }
 
 async function mergeGuestCart(email: string) {
@@ -46,6 +51,13 @@ export async function loginAction(input: {
     });
   } catch (error) {
     if (error instanceof AuthError) {
+      if (error instanceof EmailNotVerifiedError)
+        return {
+          ok: false,
+          needsVerification: true,
+          error:
+            "Confirme seu e-mail antes de entrar. Você pode solicitar um novo link de confirmação.",
+        };
       return { ok: false, error: "E-mail ou senha inválidos." };
     }
     throw error;
@@ -66,37 +78,34 @@ export async function registerAction(input: {
     return { ok: false, error: "Verifique os dados informados." };
   }
 
-  const email = parsed.data.email.toLowerCase();
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) {
-    return { ok: false, error: "Já existe uma conta com este e-mail." };
-  }
-
-  await prisma.user.create({
-    data: {
-      name: parsed.data.name,
-      email,
-      passwordHash: hashPassword(parsed.data.password),
-      phone: parsed.data.phone ?? null,
-    },
-  });
-
   try {
-    await signIn("credentials", {
-      email,
-      password: parsed.data.password,
-      redirect: false,
-    });
+    const h = await headers();
+    if (
+      !(await allowEmailAuthRequest(
+        h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown",
+      ))
+    )
+      return {
+        ok: false,
+        error: "Muitas solicitações. Aguarde alguns minutos e tente novamente.",
+      };
+    await registerPendingCustomer(parsed.data);
   } catch (error) {
-    if (error instanceof AuthError) {
-      return { ok: false, error: "Conta criada, mas o login falhou." };
-    }
-    throw error;
+    return {
+      ok: false,
+      error:
+        error instanceof EmailAuthError
+          ? error.message
+          : "Não foi possível criar a conta. Tente novamente.",
+    };
   }
+  return { ok: true, needsVerification: true };
+}
 
-  await mergeGuestCart(email);
-  revalidatePath("/", "layout");
-  return { ok: true };
+export async function googleSignInAction(callbackUrl?: string) {
+  if (!googleConfigured())
+    return { error: "O acesso com Google está indisponível no momento." };
+  await signIn("google", { redirectTo: safeAuthRedirect(callbackUrl) });
 }
 
 export async function logoutAction(): Promise<AuthActionResult> {

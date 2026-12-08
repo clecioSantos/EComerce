@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { RegisterForm } from "@/components/auth/register-form";
+import { GoogleButton } from "@/components/auth/google-button";
+import { googleConfigured } from "@/lib/auth/options";
 import { getSession } from "@/lib/auth/dal";
 
 export const dynamic = "force-dynamic";
@@ -20,10 +22,18 @@ export default async function RegisterPage() {
       <div className="space-y-2 text-center">
         <h1 className="text-2xl font-bold tracking-tight">Criar conta</h1>
         <p className="text-muted-foreground text-sm">
-          Leva menos de um minuto.
+          Cadastre-se com Google ou confirme seu e-mail para ativar a conta.
         </p>
       </div>
-      <div className="mt-8">
+      <div className="mt-8 space-y-6">
+        {googleConfigured() ? (
+          <>
+            <GoogleButton />
+            <p className="text-muted-foreground text-center text-sm">
+              ou cadastre-se com seu e-mail
+            </p>
+          </>
+        ) : null}
         <RegisterForm />
       </div>
       <p className="text-muted-foreground mt-6 text-center text-sm">

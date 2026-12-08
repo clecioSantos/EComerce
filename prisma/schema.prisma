@@ -94,6 +94,7 @@ model User {
   name          String?
   email         String    @unique
   emailVerified DateTime?
+  sessionVersion Int @default(0)
   passwordHash  String?
   image         String?
   phone         String?
