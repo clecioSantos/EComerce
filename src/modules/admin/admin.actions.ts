@@ -69,6 +69,18 @@ async function guard(): Promise<string | null> {
   }
 }
 
+function productErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof z.ZodError) {
+    const issue = error.issues[0];
+    if (!issue) return fallback;
+    const variantIndex = issue.path[0] === "variants" ? issue.path[1] : undefined;
+    return typeof variantIndex === "number"
+      ? `Variação ${variantIndex + 1}: ${issue.message}`
+      : issue.message;
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
 export async function createProductAction(
   input: CreateProductInput,
   imageData?: FormData,
@@ -103,7 +115,7 @@ export async function createProductAction(
     if (uploaded.length) await safelyDeleteUnusedProductImages(uploaded);
     return {
       ok: false,
-      error: error instanceof Error ? error.message : "Erro ao criar produto.",
+      error: productErrorMessage(error, "Erro ao criar produto."),
     };
   }
 }
@@ -151,7 +163,7 @@ export async function updateProductAction(
     if (uploaded.length) await safelyDeleteUnusedProductImages(uploaded);
     return {
       ok: false,
-      error: error instanceof Error ? error.message : "Erro ao atualizar produto.",
+      error: productErrorMessage(error, "Erro ao atualizar produto."),
     };
   }
 }

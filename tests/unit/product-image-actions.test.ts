@@ -56,6 +56,20 @@ beforeEach(() => {
 });
 
 describe("product image save actions", () => {
+  it("identifica em português a variação com SKU longo antes de enviar imagens ou salvar", async () => {
+    const variants = [createInput.variants[0], { ...createInput.variants[0], sku: "A".repeat(81) }];
+    expect(await createProductAction({ ...createInput, variants }, upload())).toEqual({
+      ok: false, error: "Variação 2: O SKU deve ter no máximo 80 caracteres.",
+    });
+    expect(await updateProductAction({
+      ...updateInput, variants: [{ ...updateInput.variants[0], sku: "A".repeat(81) }],
+    }, upload())).toEqual({
+      ok: false, error: "Variação 1: O SKU deve ter no máximo 80 caracteres.",
+    });
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
   it("requires administrator permission before writing any file", async () => {
     mocks.guard.mockRejectedValue(new Error("FORBIDDEN"));
     expect(await createProductAction(createInput, upload())).toMatchObject({ ok: false });

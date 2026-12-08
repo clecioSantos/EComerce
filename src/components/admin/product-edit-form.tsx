@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { slugify } from "@/lib/slug";
 import { parseDecimalInput } from "@/lib/format";
 import { updateProductAction } from "@/modules/admin/admin.actions";
+import { MAX_SKU_LENGTH } from "@/modules/products/sku";
 import type { CategoryLike } from "@/modules/categories/tree";
 import type {
   AdminProductEditDTO,
@@ -311,8 +312,12 @@ export function ProductEditForm({
             <div key={variant.id} className="space-y-3 rounded-md border p-3">
               <div className="grid gap-3 sm:grid-cols-[1fr_120px_120px_auto]">
                 <div className="space-y-2">
-                  <Label className="text-xs">SKU</Label>
+                  <Label htmlFor={`variant-sku-${index}`} className="text-xs">
+                    SKU
+                  </Label>
                   <Input
+                    id={`variant-sku-${index}`}
+                    maxLength={MAX_SKU_LENGTH}
                     value={variant.sku}
                     onChange={(event) =>
                       updateVariant(index, { sku: event.target.value })

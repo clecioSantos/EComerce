@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { parseDecimalInput } from "@/lib/format";
 import { createProductAction } from "@/modules/admin/admin.actions";
 import { buildVariantMatrix } from "@/modules/products/variant";
+import { generateVariantSku, MAX_SKU_LENGTH } from "@/modules/products/sku";
 import type { AttributeDTO, ProductTypeDTO } from "@/modules/products/types";
 import type { CategoryLike } from "@/modules/categories/tree";
 
@@ -134,11 +135,18 @@ export function ProductForm({
       }));
 
     const combinations = buildVariantMatrix(options);
-    const base = slugify(name || productType.slug);
+    const labels = new Map(
+      productType.attributes.flatMap((attribute) =>
+        attribute.values.map((value) => [value.id, value.value] as const),
+      ),
+    );
 
     const generated: GeneratedVariant[] = combinations.map((valueIds) => ({
       attributeValueIds: valueIds,
-      sku: `${base}-${valueIds.slice(-2).join("-")}`.toUpperCase(),
+      sku: generateVariantSku(
+        name || productType.slug,
+        valueIds.map((id) => labels.get(id) ?? ""),
+      ),
       price: basePrice || "0",
       stock: "0",
       weight: "",
@@ -196,7 +204,7 @@ export function ProductForm({
             }),
           ),
           variants: variants.map((variant, index) => ({
-            sku: variant.sku,
+            sku: variant.sku.trim(),
             name: null,
             price: parseDecimalInput(variant.price) ?? 0,
             compareAtPrice: null,
@@ -511,8 +519,12 @@ export function ProductForm({
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-xs">SKU</Label>
+                      <Label htmlFor={`variant-sku-${index}`} className="text-xs">
+                        SKU
+                      </Label>
                       <Input
+                        id={`variant-sku-${index}`}
+                        maxLength={MAX_SKU_LENGTH}
                         value={variant.sku}
                         onChange={(event) =>
                           updateVariant(index, { sku: event.target.value })

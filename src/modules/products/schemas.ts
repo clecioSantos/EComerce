@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_PRODUCT_IMAGES, productImageFilename } from "@/lib/product-image-path";
+import { MAX_SKU_LENGTH } from "./sku";
 
 const imageUrlSchema = z.union([
   z.url(),
@@ -22,6 +23,10 @@ export const productStatusSchema = z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]);
 
 const slugField = z.string().min(1).max(160).optional();
 const idField = z.string().min(1);
+const skuField = z.string()
+  .trim()
+  .min(1, "Informe o SKU da variação.")
+  .max(MAX_SKU_LENGTH, `O SKU deve ter no máximo ${MAX_SKU_LENGTH} caracteres.`);
 
 export const attributeValueInputSchema = z.object({
   value: z.string().min(1).max(120),
@@ -71,7 +76,7 @@ export const productAssignmentSchema = z.object({
 
 export const productVariantInputSchema = z
   .object({
-    sku: z.string().min(1).max(80),
+    sku: skuField,
     name: z.string().max(160).optional().nullable(),
     price: z.coerce.number().min(0).optional().nullable(),
     compareAtPrice: z.coerce.number().min(0).optional().nullable(),
@@ -136,7 +141,7 @@ export const variantLogisticsSchema = z.object({
 export const updateProductVariantSchema = z
   .object({
     id: idField,
-    sku: z.string().min(1).max(80),
+    sku: skuField,
     name: z.string().max(160).optional().nullable(),
     price: z.coerce.number().min(0).optional().nullable(),
     compareAtPrice: z.coerce.number().min(0).optional().nullable(),
