@@ -37,6 +37,17 @@ export default async function RegisterPage() {
         <RegisterForm />
       </div>
       <p className="text-muted-foreground mt-6 text-center text-sm">
+        Antes de criar sua conta, consulte nossa{" "}
+        <Link href="/politica-de-privacidade" className="text-foreground underline">
+          Política de Privacidade
+        </Link>{" "}
+        e os{" "}
+        <Link href="/termos-de-servico" className="text-foreground underline">
+          Termos de Serviço
+        </Link>
+        .
+      </p>
+      <p className="text-muted-foreground mt-6 text-center text-sm">
         Já tem conta?{" "}
         <Link href="/login" className="text-foreground underline">
           Entrar

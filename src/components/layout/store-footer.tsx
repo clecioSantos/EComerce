@@ -58,6 +58,10 @@ export function StoreFooter({ appearance }: { appearance: AppearanceInput }) {
         </div>
       </div>
       <div className="border-t border-primary/15 px-4 py-4 text-center text-xs text-muted-foreground">
+        <nav aria-label="Informações legais" className="mb-3 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
+          <Link href="/politica-de-privacidade" className="underline underline-offset-4 hover:text-foreground">Política de Privacidade</Link>
+          <Link href="/termos-de-servico" className="underline underline-offset-4 hover:text-foreground">Termos de Serviço</Link>
+        </nav>
         © {year} {siteName}. Todos os direitos reservados.
       </div>
     </footer>
