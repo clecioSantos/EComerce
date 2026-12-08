@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProductSchema } from "@/modules/products/schemas";
 import type { ProductTypeDTO } from "@/modules/products/types";
 import { ProductForm } from "./product-form";
@@ -10,10 +10,15 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/modules/admin/admin.actions", () => ({ createProductAction: mocks.create }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("./product-images-input", () => ({
-  ProductImagesInput: () => null,
-  productGallerySubmission: () => ({ images: [], data: undefined }),
-}));
+beforeEach(() =>
+  vi.stubGlobal(
+    "URL",
+    Object.assign(class extends URL {}, {
+      createObjectURL: vi.fn(() => "blob:photo"),
+      revokeObjectURL: vi.fn(),
+    }),
+  ),
+);
 
 const productType: ProductTypeDTO = {
   id: "clothing",
@@ -48,9 +53,49 @@ const productType: ProductTypeDTO = {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("cadastro de produto", () => {
+  it("aguarda a leitura das fotos e envia a cópia preparada", async () => {
+    mocks.create.mockResolvedValue({ ok: true, id: "photo-product" });
+    render(<ProductForm productTypes={[productType]} categories={[]} />);
+    fireEvent.change(screen.getByLabelText("Nome"), {
+      target: { value: "Produto com foto" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Preto" }));
+    fireEvent.click(screen.getByRole("button", { name: "M" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gerar variantes" }));
+    const readers: FileReader[] = [];
+    vi.spyOn(FileReader.prototype, "readAsArrayBuffer").mockImplementation(function (
+      this: FileReader,
+    ) {
+      readers.push(this);
+    });
+    const original = new File(["photo"], "photo.jpg", { type: "image/jpeg" });
+    fireEvent.change(screen.getByLabelText("Fotos do produto (0/12)"), {
+      target: { files: [original] },
+    });
+    const button = screen.getByRole("button", { name: "Preparando fotos..." });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(mocks.create).not.toHaveBeenCalled();
+    await act(async () => {
+      Object.defineProperty(readers[0], "result", { value: new ArrayBuffer(5) });
+      readers[0].dispatchEvent(new ProgressEvent("load"));
+    });
+    const submit = screen.getByRole("button", { name: "Criar produto" });
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
+    const [payload, data] = mocks.create.mock.calls[0];
+    expect(createProductSchema.safeParse(payload).success).toBe(true);
+    const sent = data.get(`image:${payload.images[0].uploadKey}`) as File;
+    expect(sent).not.toBe(original);
+    expect(sent.size).toBe(5);
+    expect(sent.type).toBe("image/jpeg");
+  });
   it("salva 16 combinações com IDs UUID e nome longo sem exceder o limite de SKU", async () => {
     mocks.create.mockResolvedValue({ ok: true, id: "new-product" });
     render(<ProductForm productTypes={[productType]} categories={[]} />);

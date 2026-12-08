@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MAX_PRODUCT_GALLERY_BYTES, MAX_PRODUCT_IMAGES } from "@/lib/product-image-path";
+import { PRODUCT_PHOTO_READ_ERROR, snapshotProductPhoto } from "@/lib/product-photo-file";
 import type { ProductImageInput } from "@/modules/products/schemas";
 
 export interface ProductImageDraft {
@@ -158,13 +159,16 @@ export function ProductImagesInput({
   options,
   disabled,
   onChange,
+  onPreparingChange,
 }: {
   images: ProductImageDraft[];
   options: { id: string; label: string }[];
   disabled?: boolean;
   onChange: (images: ProductImageDraft[]) => void;
+  onPreparingChange?: (preparing: boolean) => void;
 }) {
   const [error, setError] = useState("");
+  const [preparing, setPreparing] = useState(false);
   function update(index: number, patch: Partial<ProductImageDraft>) {
     onChange(
       images.map((image, i) =>
@@ -187,12 +191,13 @@ export function ProductImagesInput({
           type="file"
           multiple
           accept="image/jpeg,image/png,image/webp,image/avif"
-          disabled={disabled || images.length >= MAX_PRODUCT_IMAGES}
-          onChange={(event) => {
-            const files = Array.from(event.target.files ?? []);
-            event.target.value = "";
+          disabled={disabled || preparing || images.length >= MAX_PRODUCT_IMAGES}
+          onChange={async (event) => {
+            const input = event.currentTarget;
+            const files = Array.from(input.files ?? []);
             if (!files.length) return;
             if (files.length + images.length > MAX_PRODUCT_IMAGES) {
+              input.value = "";
               setError(`Use até ${MAX_PRODUCT_IMAGES} fotos por produto.`);
               return;
             }
@@ -206,6 +211,7 @@ export function ProductImagesInput({
                   ),
               )
             ) {
+              input.value = "";
               setError("Use JPG, PNG, WebP ou AVIF, até 5 MB por foto.");
               return;
             }
@@ -214,28 +220,45 @@ export function ProductImagesInput({
               ...images.flatMap((image) => (image.file ? [image.file] : [])),
             ].reduce((sum, file) => sum + file.size, 0);
             if (total > MAX_PRODUCT_GALLERY_BYTES) {
+              input.value = "";
               setError("Envie até 20 MB de novas fotos por vez.");
               return;
             }
             setError("");
-            onChange([
-              ...images,
-              ...files.map((file, index) => ({
-                key: crypto.randomUUID(),
-                url: "",
-                file,
-                preview: URL.createObjectURL(file),
-                alt: "",
-                attributeValueId: null,
-                isPrimary: images.length === 0 && index === 0,
-              })),
-            ]);
+            setPreparing(true);
+            onPreparingChange?.(true);
+            try {
+              const copies = await Promise.all(files.map(snapshotProductPhoto));
+              onChange([
+                ...images,
+                ...copies.map((file, index) => ({
+                  key: crypto.randomUUID(),
+                  url: "",
+                  file,
+                  preview: URL.createObjectURL(file),
+                  alt: "",
+                  attributeValueId: null,
+                  isPrimary: images.length === 0 && index === 0,
+                })),
+              ]);
+            } catch {
+              setError(PRODUCT_PHOTO_READ_ERROR);
+            } finally {
+              // Reset only once reading has finished: mobile providers may
+              // revoke access to the original file when the picker is cleared.
+              input.value = "";
+              setPreparing(false);
+              onPreparingChange?.(false);
+            }
           }}
         />
         <p className="text-muted-foreground text-sm">
           Até 12 fotos, 5 MB e 16 megapixels por foto; até 20 MB por envio. As fotos são
           enviadas ao salvar.
         </p>
+        {preparing ? (
+          <p role="status" className="text-sm">Preparando fotos para envio…</p>
+        ) : null}
         <p className="text-muted-foreground text-sm">
           Vincule uma foto a uma opção, como “Cor: Azul”. Ao selecionar essa opção na
           loja, a primeira foto vinculada será exibida. Todas continuam no carrossel.
@@ -249,7 +272,7 @@ export function ProductImagesInput({
             index={index}
             isLast={index === images.length - 1}
             options={options}
-            disabled={disabled}
+            disabled={disabled || preparing}
             onUpdate={(patch) => update(index, patch)}
             onMove={(direction) => {
               const target = index + direction;

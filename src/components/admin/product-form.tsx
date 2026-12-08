@@ -63,6 +63,7 @@ export function ProductForm({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [preparingImages, setPreparingImages] = useState(false);
 
   const [productTypeId, setProductTypeId] = useState(productTypes[0]?.id ?? "");
   const [name, setName] = useState("");
@@ -166,6 +167,7 @@ export function ProductForm({
   }
 
   function handleSubmit() {
+    if (preparingImages || pending) return;
     setError(null);
     if (!productType) {
       setError("Selecione um tipo de produto.");
@@ -248,6 +250,7 @@ export function ProductForm({
             <Label>Tipo de produto</Label>
             <Select
               value={productTypeId}
+              disabled={pending || preparingImages}
               onValueChange={(value) => {
                 if (!value) return;
                 setProductTypeId(value);
@@ -371,6 +374,7 @@ export function ProductForm({
 
           <div className="space-y-2 sm:col-span-2">
             <ProductImagesInput
+              onPreparingChange={setPreparingImages}
               images={images}
               onChange={setImages}
               disabled={pending}
@@ -627,8 +631,14 @@ export function ProductForm({
           />
           Disponível para venda condicional
         </label>
-        <Button type="button" onClick={handleSubmit} disabled={pending}>
-          {pending ? "Salvando..." : "Criar produto"}
+        <Button
+          type="button"
+          onClick={handleSubmit}
+          disabled={pending || preparingImages}
+        >
+          {preparingImages
+            ? "Preparando fotos..."
+            : pending ? "Salvando..." : "Criar produto"}
         </Button>
       </div>
     </div>

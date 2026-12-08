@@ -78,6 +78,7 @@ export function ProductEditForm({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [preparingImages, setPreparingImages] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [images, setImages] = useState<ProductImageDraft[]>(() =>
     product.images.map((image) => ({
@@ -115,6 +116,7 @@ export function ProductEditForm({
   }
 
   function handleSubmit() {
+    if (preparingImages || pending) return;
     setError(null);
     if (form.name.trim().length < 2) {
       setError("Informe o nome do produto.");
@@ -280,6 +282,7 @@ export function ProductEditForm({
 
           <div className="space-y-2 sm:col-span-2">
             <ProductImagesInput
+              onPreparingChange={setPreparingImages}
               images={images}
               options={product.imageAttributeOptions}
               disabled={pending}
@@ -434,8 +437,14 @@ export function ProductEditForm({
         >
           Cancelar
         </Button>
-        <Button type="button" onClick={handleSubmit} disabled={pending}>
-          {pending ? "Salvando..." : "Salvar alterações"}
+        <Button
+          type="button"
+          onClick={handleSubmit}
+          disabled={pending || preparingImages}
+        >
+          {preparingImages
+            ? "Preparando fotos..."
+            : pending ? "Salvando..." : "Salvar alterações"}
         </Button>
       </div>
     </div>

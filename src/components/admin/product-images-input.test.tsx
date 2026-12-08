@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -23,10 +23,11 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe("product gallery editor", () => {
-  it("adds several photos, keeps links through ordering and promotes a main photo after removal", () => {
+  it("adds several photos, keeps links through ordering and promotes a main photo after removal", async () => {
     let latest: ProductImageDraft[] = [];
     function Editor() {
       const [images, setImages] = useState<ProductImageDraft[]>([]);
@@ -50,7 +51,7 @@ describe("product gallery editor", () => {
         ],
       },
     });
-    expect(latest).toHaveLength(2);
+    await waitFor(() => expect(latest).toHaveLength(2));
     fireEvent.change(screen.getByRole("combobox", { name: "Característica da foto 1" }), {
       target: { value: "blue" },
     });
@@ -74,6 +75,104 @@ describe("product gallery editor", () => {
       isPrimary: true,
     });
     expect(revokeUrl).toHaveBeenCalledWith("blob:back.png");
+  });
+  it("reads the file before clearing the picker and submits an independent copy", async () => {
+    const selected = new File(["photo bytes"], "photo.jpg", {
+      type: "image/jpeg",
+      lastModified: 123,
+    });
+    const onChange = vi.fn();
+    const onPreparingChange = vi.fn();
+    render(
+      <ProductImagesInput
+        images={[]}
+        options={[]}
+        onChange={onChange}
+        onPreparingChange={onPreparingChange}
+      />,
+    );
+    const input = screen.getByLabelText("Fotos do produto (0/12)") as HTMLInputElement;
+    let inputValue = "C:\\fakepath\\photo.jpg";
+    Object.defineProperty(input, "value", {
+      configurable: true,
+      get: () => inputValue,
+      set: (value) => {
+        inputValue = value;
+      },
+    });
+    const readers: FileReader[] = [];
+    const reading = vi
+      .spyOn(FileReader.prototype, "readAsArrayBuffer")
+      .mockImplementation(function (this: FileReader, file) {
+        expect(file).toBe(selected);
+        expect(input.value).toBe("C:\\fakepath\\photo.jpg");
+        readers.push(this);
+      });
+    fireEvent.change(input, { target: { files: [selected] } });
+    expect(input).toBeDisabled();
+    expect(input.value).not.toBe("");
+    expect(onPreparingChange).toHaveBeenLastCalledWith(true);
+    expect(onChange).not.toHaveBeenCalled();
+    await act(async () => {
+      const bytes = new ArrayBuffer(11);
+      new Uint8Array(bytes).set([..."photo bytes"].map((char) => char.charCodeAt(0)));
+      Object.defineProperty(readers[0], "result", { value: bytes });
+      readers[0].dispatchEvent(new ProgressEvent("load"));
+    });
+    await waitFor(() => expect(onChange).toHaveBeenCalledOnce());
+    const images = onChange.mock.calls[0][0] as ProductImageDraft[];
+    const copy = images[0].file!;
+    expect(copy).not.toBe(selected);
+    expect(copy).toMatchObject({
+      name: "photo.jpg",
+      type: "image/jpeg",
+      size: 11,
+      lastModified: 123,
+    });
+    expect(createUrl).toHaveBeenCalledWith(copy);
+    expect(input.value).toBe("");
+    expect(onPreparingChange).toHaveBeenLastCalledWith(false);
+    reading.mockRestore();
+    // Read the submitted copy after the picker has already been reset.
+    const submitted = productGallerySubmission(images).data.get(
+      `image:${images[0].key}`,
+    ) as File;
+    const content = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const check = new FileReader();
+      check.onload = () => resolve(check.result as ArrayBuffer);
+      check.onerror = reject;
+      check.readAsArrayBuffer(submitted);
+    });
+    expect(new TextDecoder().decode(content)).toBe("photo bytes");
+  });
+  it("shows an actionable error when a mobile provider cannot read a photo", async () => {
+    const onChange = vi.fn();
+    const onPreparingChange = vi.fn();
+    vi.spyOn(FileReader.prototype, "readAsArrayBuffer").mockImplementation(function (
+      this: FileReader,
+    ) {
+      this.dispatchEvent(new ProgressEvent("error"));
+    });
+    render(
+      <ProductImagesInput
+        images={[]}
+        options={[]}
+        onChange={onChange}
+        onPreparingChange={onPreparingChange}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Fotos do produto (0/12)"), {
+      target: { files: [new File(["photo"], "photo.jpg", { type: "image/jpeg" })] },
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Não foi possível ler uma das fotos",
+      ),
+    );
+    expect(onChange).not.toHaveBeenCalled();
+    expect(createUrl).not.toHaveBeenCalled();
+    expect(onPreparingChange).toHaveBeenLastCalledWith(false);
+    expect(screen.getByLabelText("Fotos do produto (0/12)")).toBeEnabled();
   });
   it("rejects invalid files before creating previews", () => {
     const onChange = vi.fn();
