@@ -23,7 +23,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { slugify } from "@/lib/slug";
 import { parseDecimalInput } from "@/lib/format";
-import { updateProductAction } from "@/modules/admin/admin.actions";
+import { submitProduct } from "@/lib/product-save-request";
 import { MAX_SKU_LENGTH } from "@/modules/products/sku";
 import type { CategoryLike } from "@/modules/categories/tree";
 import type {
@@ -125,7 +125,8 @@ export function ProductEditForm({
 
     startTransition(async () => {
       const gallery = productGallerySubmission(images);
-      const result = await updateProductAction(
+      const result = await submitProduct(
+        "update",
         {
           id: product.id,
           name: form.name.trim(),
@@ -155,10 +156,7 @@ export function ProductEditForm({
           })),
         },
         gallery.data,
-      ).catch(() => ({
-        ok: false,
-        error: "Não foi possível salvar. Verifique a conexão e tente novamente.",
-      }));
+      );
 
       if (result.ok) {
         toast.success("Produto atualizado.");

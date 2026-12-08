@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({ create: vi.fn(), push: vi.fn(), refresh: vi.fn
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
 }));
-vi.mock("@/modules/admin/admin.actions", () => ({ createProductAction: mocks.create }));
+vi.mock("@/lib/product-save-request", () => ({ submitProduct: mocks.create }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 beforeEach(() =>
   vi.stubGlobal(
@@ -89,7 +89,8 @@ describe("cadastro de produto", () => {
     expect(submit).toBeEnabled();
     fireEvent.click(submit);
     await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
-    const [payload, data] = mocks.create.mock.calls[0];
+    const [operation, payload, data] = mocks.create.mock.calls[0];
+    expect(operation).toBe("create");
     expect(createProductSchema.safeParse(payload).success).toBe(true);
     const sent = data.get(`image:${payload.images[0].uploadKey}`) as File;
     expect(sent).not.toBe(original);
@@ -124,7 +125,7 @@ describe("cadastro de produto", () => {
     }
     fireEvent.click(screen.getByRole("button", { name: "Criar produto" }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
-    const payload = mocks.create.mock.calls[0][0];
+    const payload = mocks.create.mock.calls[0][1];
     expect(createProductSchema.safeParse(payload).success).toBe(true);
     expect(payload.variants).toHaveLength(16);
     expect(

@@ -22,7 +22,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { parseDecimalInput } from "@/lib/format";
-import { createProductAction } from "@/modules/admin/admin.actions";
+import { submitProduct } from "@/lib/product-save-request";
 import { buildVariantMatrix } from "@/modules/products/variant";
 import { generateVariantSku, MAX_SKU_LENGTH } from "@/modules/products/sku";
 import type { AttributeDTO, ProductTypeDTO } from "@/modules/products/types";
@@ -181,7 +181,8 @@ export function ProductForm({
     const slug = slugify(name);
     startTransition(async () => {
       const gallery = productGallerySubmission(images);
-      const result = await createProductAction(
+      const result = await submitProduct(
+        "create",
         {
           name,
           slug,
@@ -226,10 +227,7 @@ export function ProductForm({
           })),
         },
         gallery.data,
-      ).catch(() => ({
-        ok: false,
-        error: "Não foi possível salvar. Verifique a conexão e tente novamente.",
-      }));
+      );
 
       if (result.ok) {
         toast.success("Produto criado.");
