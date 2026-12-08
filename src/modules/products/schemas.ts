@@ -23,7 +23,8 @@ export const productStatusSchema = z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]);
 
 const slugField = z.string().min(1).max(160).optional();
 const idField = z.string().min(1);
-const skuField = z.string()
+const skuField = z
+  .string()
   .trim()
   .min(1, "Informe o SKU da variação.")
   .max(MAX_SKU_LENGTH, `O SKU deve ter no máximo ${MAX_SKU_LENGTH} caracteres.`);
@@ -183,6 +184,8 @@ export const updateProductSchema = z
       .optional()
       .nullable(),
     images: z.array(productImageSchema).max(MAX_PRODUCT_IMAGES).optional(),
+    newVariants: z.array(productVariantInputSchema).max(200).optional(),
+    assignments: z.array(productAssignmentSchema).optional(),
     variants: z
       .array(updateProductVariantSchema)
       .min(1, "Mantenha ao menos uma variante"),

@@ -3,6 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { AttributeOptionInput } from "./attribute-option-input";
+import { buildVariantMatrix, variantSignature } from "@/modules/products/variant";
+import { generateVariantSku } from "@/modules/products/sku";
 import {
   ProductImagesInput,
   productGallerySubmission,
@@ -79,6 +82,98 @@ export function ProductEditForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [preparingImages, setPreparingImages] = useState(false);
+  const [addingOption, setAddingOption] = useState(false);
+  const [attributes, setAttributes] = useState(product.productType?.attributes ?? []);
+  const [selection, setSelection] = useState<Record<string, string[]>>({});
+  const [newVariants, setNewVariants] = useState<
+    { attributeValueIds: string[]; sku: string; label: string }[]
+  >([]);
+  const variantAttributes = attributes.filter((attribute) => attribute.isVariantDefining);
+  const descriptiveAttributes = attributes.filter(
+    (attribute) =>
+      !attribute.isVariantDefining && ["SELECT", "COLOR"].includes(attribute.type),
+  );
+  const [descriptions, setDescriptions] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      (product.assignments ?? [])
+        .filter((assignment) => assignment.attributeValueId)
+        .map((assignment) => [assignment.attributeId, assignment.attributeValueId!]),
+    ),
+  );
+  const imageOptions = [
+    ...new Map([
+      ...product.imageAttributeOptions.map((option) => [option.id, option] as const),
+      ...variantAttributes.flatMap((attribute) =>
+        attribute.values
+          .filter((value) =>
+            newVariants.some((variant) => variant.attributeValueIds.includes(value.id)),
+          )
+          .map(
+            (value) =>
+              [
+                value.id,
+                { id: value.id, label: `${attribute.name}: ${value.value}` },
+              ] as const,
+          ),
+      ),
+    ]).values(),
+  ];
+
+  function appendVariants() {
+    const missing = variantAttributes.filter(
+      (attribute) => attribute.isRequired && !selection[attribute.id]?.length,
+    );
+    if (missing.length) {
+      toast.error(
+        `Selecione valores para: ${missing.map((attribute) => attribute.name).join(", ")}`,
+      );
+      return;
+    }
+    const choices = variantAttributes
+      .filter((attribute) => selection[attribute.id]?.length)
+      .map((attribute) => ({
+        attributeId: attribute.id,
+        valueIds: selection[attribute.id],
+      }));
+    if (!choices.length) {
+      toast.error("Selecione as características da nova variante.");
+      return;
+    }
+    const count = choices.reduce((total, choice) => total * choice.valueIds.length, 1);
+    if (count + newVariants.length > 200) {
+      toast.error("Adicione até 200 novas combinações por vez.");
+      return;
+    }
+    const existing = new Set([
+      ...product.variants.map((variant) =>
+        variantSignature(variant.attributeValueIds ?? []),
+      ),
+      ...newVariants.map((variant) => variantSignature(variant.attributeValueIds)),
+    ]);
+    const labels = new Map(
+      attributes.flatMap((attribute) =>
+        attribute.values.map((value) => [value.id, value.value] as const),
+      ),
+    );
+    const additions = buildVariantMatrix(choices)
+      .filter((ids) => !existing.has(variantSignature(ids)))
+      .map((ids) => ({
+        attributeValueIds: ids,
+        sku: generateVariantSku(
+          form.name,
+          ids.map((id) => labels.get(id) ?? ""),
+        ),
+        label: ids.map((id) => labels.get(id)).join(" / "),
+      }));
+    if (!additions.length) {
+      toast.error("As combinações selecionadas já existem neste produto.");
+      return;
+    }
+    setNewVariants((current) => [...current, ...additions]);
+    toast.success(
+      `${additions.length} nova(s) variante(s) preparada(s). Salve o produto para confirmar.`,
+    );
+  }
   const [error, setError] = useState<string | null>(null);
   const [images, setImages] = useState<ProductImageDraft[]>(() =>
     product.images.map((image) => ({
@@ -116,7 +211,7 @@ export function ProductEditForm({
   }
 
   function handleSubmit() {
-    if (preparingImages || pending) return;
+    if (preparingImages || pending || addingOption) return;
     setError(null);
     if (form.name.trim().length < 2) {
       setError("Informe o nome do produto.");
@@ -141,6 +236,19 @@ export function ProductEditForm({
           isFeatured: form.isFeatured,
           conditionalEligible: form.conditionalEligible,
           images: gallery.images,
+          assignments: product.productType
+            ? descriptiveAttributes
+                .filter((attribute) => descriptions[attribute.id])
+                .map((attribute) => ({
+                  attributeId: attribute.id,
+                  attributeValueId: descriptions[attribute.id],
+                }))
+            : undefined,
+          newVariants: newVariants.map((variant) => ({
+            sku: variant.sku,
+            attributeValueIds: variant.attributeValueIds,
+            isActive: true,
+          })),
           variants: variants.map((variant) => ({
             id: variant.id,
             sku: variant.sku.trim(),
@@ -282,7 +390,7 @@ export function ProductEditForm({
             <ProductImagesInput
               onPreparingChange={setPreparingImages}
               images={images}
-              options={product.imageAttributeOptions}
+              options={imageOptions}
               disabled={pending}
               onChange={setImages}
             />
@@ -298,6 +406,167 @@ export function ProductEditForm({
           </div>
         </div>
       </section>
+
+      {descriptiveAttributes.length ? (
+        <section className="bg-background space-y-4 rounded-lg border p-5">
+          <h2 className="text-lg font-semibold">Características descritivas</h2>
+          {descriptiveAttributes.map((attribute) => (
+            <div key={attribute.id} className="space-y-2">
+              <Label htmlFor={`description-option-${attribute.id}`}>
+                {attribute.name}
+              </Label>
+              <Select
+                value={descriptions[attribute.id] ?? "none"}
+                onValueChange={(value) =>
+                  value &&
+                  setDescriptions((current) => ({
+                    ...current,
+                    [attribute.id]: value === "none" ? "" : value,
+                  }))
+                }
+              >
+                <SelectTrigger id={`description-option-${attribute.id}`}>
+                  <SelectValue>
+                    {(value) =>
+                      attribute.values.find((option) => option.id === value)?.value ??
+                      "Não informar"
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Não informar</SelectItem>
+                  {attribute.values.map((option) => (
+                    <SelectItem key={option.id} value={option.id}>
+                      {option.value}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <AttributeOptionInput
+                attribute={attribute}
+                disabled={pending || preparingImages || addingOption}
+                onPendingChange={setAddingOption}
+                onAdded={(option) => {
+                  setAttributes((current) =>
+                    current.map((item) =>
+                      item.id === option.attributeId
+                        ? {
+                            ...item,
+                            values: [
+                              ...item.values.filter((value) => value.id !== option.id),
+                              option,
+                            ],
+                          }
+                        : item,
+                    ),
+                  );
+                  setDescriptions((current) => ({
+                    ...current,
+                    [option.attributeId]: option.id,
+                  }));
+                }}
+              />
+            </div>
+          ))}
+        </section>
+      ) : null}
+
+      {variantAttributes.length ? (
+        <section className="bg-background space-y-4 rounded-lg border p-5">
+          <h2 className="text-lg font-semibold">Adicionar características e variantes</h2>
+          <p className="text-muted-foreground text-sm">
+            Cadastre uma opção ou selecione as combinações que deseja acrescentar. As
+            variantes atuais e seus estoques serão mantidos. Novas variantes começam com
+            estoque zero.
+          </p>
+          {variantAttributes.map((attribute) => (
+            <div key={attribute.id} className="space-y-2">
+              <Label>
+                {attribute.name}
+                {attribute.isRequired ? " *" : ""}
+              </Label>
+              <div className="flex flex-wrap gap-2">
+                {attribute.values.map((value) => (
+                  <Button
+                    key={value.id}
+                    type="button"
+                    size="sm"
+                    disabled={pending || addingOption}
+                    variant={
+                      selection[attribute.id]?.includes(value.id) ? "default" : "outline"
+                    }
+                    onClick={() =>
+                      setSelection((current) => ({
+                        ...current,
+                        [attribute.id]: current[attribute.id]?.includes(value.id)
+                          ? current[attribute.id].filter((id) => id !== value.id)
+                          : [...(current[attribute.id] ?? []), value.id],
+                      }))
+                    }
+                  >
+                    {value.value}
+                  </Button>
+                ))}
+              </div>
+              <AttributeOptionInput
+                attribute={attribute}
+                disabled={pending || preparingImages || addingOption}
+                onPendingChange={setAddingOption}
+                onAdded={(option) => {
+                  setAttributes((current) =>
+                    current.map((item) =>
+                      item.id === option.attributeId
+                        ? {
+                            ...item,
+                            values: [
+                              ...item.values.filter((value) => value.id !== option.id),
+                              option,
+                            ],
+                          }
+                        : item,
+                    ),
+                  );
+                  setSelection((current) => ({
+                    ...current,
+                    [option.attributeId]: [
+                      ...new Set([...(current[option.attributeId] ?? []), option.id]),
+                    ],
+                  }));
+                }}
+              />
+            </div>
+          ))}
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={pending || addingOption}
+            onClick={appendVariants}
+          >
+            Adicionar combinações
+          </Button>
+          {newVariants.map((variant) => (
+            <div
+              key={variant.sku}
+              className="flex items-center justify-between gap-2 rounded-md border p-3"
+            >
+              <span>{variant.label} · estoque inicial: 0</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={pending}
+                onClick={() =>
+                  setNewVariants((current) =>
+                    current.filter((item) => item.sku !== variant.sku),
+                  )
+                }
+              >
+                Remover combinação {variant.label}
+              </Button>
+            </div>
+          ))}
+        </section>
+      ) : null}
 
       <section className="bg-background space-y-4 rounded-lg border p-5">
         <div>
@@ -438,11 +707,13 @@ export function ProductEditForm({
         <Button
           type="button"
           onClick={handleSubmit}
-          disabled={pending || preparingImages}
+          disabled={pending || preparingImages || addingOption}
         >
           {preparingImages
             ? "Preparando fotos..."
-            : pending ? "Salvando..." : "Salvar alterações"}
+            : pending
+              ? "Salvando..."
+              : "Salvar alterações"}
         </Button>
       </div>
     </div>

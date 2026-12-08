@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { AttributeOptionInput } from "./attribute-option-input";
 import {
   ProductImagesInput,
   productGallerySubmission,
@@ -55,7 +56,7 @@ function slugify(value: string) {
 }
 
 export function ProductForm({
-  productTypes,
+  productTypes: initialProductTypes,
   categories,
 }: {
   productTypes: ProductTypeDTO[];
@@ -64,6 +65,8 @@ export function ProductForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [preparingImages, setPreparingImages] = useState(false);
+  const [addingOption, setAddingOption] = useState(false);
+  const [productTypes, setProductTypes] = useState(initialProductTypes);
 
   const [productTypeId, setProductTypeId] = useState(productTypes[0]?.id ?? "");
   const [name, setName] = useState("");
@@ -95,10 +98,44 @@ export function ProductForm({
   const descriptiveAttributes = useMemo<AttributeDTO[]>(
     () =>
       productType?.attributes.filter(
-        (attribute) => !attribute.isVariantDefining && attribute.values.length > 0,
+        (attribute) =>
+          !attribute.isVariantDefining &&
+          (attribute.values.length > 0 ||
+            ["SELECT", "MULTI_SELECT", "COLOR"].includes(attribute.type)),
       ) ?? [],
     [productType],
   );
+
+  function addOption(option: AttributeDTO["values"][number]) {
+    setProductTypes((current) =>
+      current.map((type) => ({
+        ...type,
+        attributes: type.attributes.map((attribute) =>
+          attribute.id === option.attributeId
+            ? {
+                ...attribute,
+                values: [
+                  ...attribute.values.filter((value) => value.id !== option.id),
+                  option,
+                ],
+              }
+            : attribute,
+        ),
+      })),
+    );
+    if (variantAttributes.some((attribute) => attribute.id === option.attributeId)) {
+      setVariantSelection((current) => ({
+        ...current,
+        [option.attributeId]: [
+          ...new Set([...(current[option.attributeId] ?? []), option.id]),
+        ],
+      }));
+    } else
+      setDescriptionSelection((current) => ({
+        ...current,
+        [option.attributeId]: option.id,
+      }));
+  }
 
   function toggleVariantValue(attributeId: string, valueId: string) {
     setVariantSelection((current) => {
@@ -135,6 +172,10 @@ export function ProductForm({
         valueIds: variantSelection[attribute.id],
       }));
 
+    if (options.reduce((total, option) => total * option.valueIds.length, 1) > 200) {
+      toast.error("Selecione até 200 combinações por vez.");
+      return;
+    }
     const combinations = buildVariantMatrix(options);
     const labels = new Map(
       productType.attributes.flatMap((attribute) =>
@@ -142,19 +183,26 @@ export function ProductForm({
       ),
     );
 
-    const generated: GeneratedVariant[] = combinations.map((valueIds) => ({
-      attributeValueIds: valueIds,
-      sku: generateVariantSku(
-        name || productType.slug,
-        valueIds.map((id) => labels.get(id) ?? ""),
-      ),
-      price: basePrice || "0",
-      stock: "0",
-      weight: "",
-      width: "",
-      height: "",
-      length: "",
-    }));
+    const generated: GeneratedVariant[] = combinations.map(
+      (valueIds) =>
+        variants.find(
+          (variant) =>
+            [...variant.attributeValueIds].sort().join("|") ===
+            [...valueIds].sort().join("|"),
+        ) ?? {
+          attributeValueIds: valueIds,
+          sku: generateVariantSku(
+            name || productType.slug,
+            valueIds.map((id) => labels.get(id) ?? ""),
+          ),
+          price: basePrice || "0",
+          stock: "0",
+          weight: "",
+          width: "",
+          height: "",
+          length: "",
+        },
+    );
 
     setVariants(generated);
     toast.success(`${generated.length} variante(s) gerada(s).`);
@@ -167,7 +215,7 @@ export function ProductForm({
   }
 
   function handleSubmit() {
-    if (preparingImages || pending) return;
+    if (preparingImages || pending || addingOption) return;
     setError(null);
     if (!productType) {
       setError("Selecione um tipo de produto.");
@@ -248,7 +296,7 @@ export function ProductForm({
             <Label>Tipo de produto</Label>
             <Select
               value={productTypeId}
-              disabled={pending || preparingImages}
+              disabled={pending || preparingImages || addingOption}
               onValueChange={(value) => {
                 if (!value) return;
                 setProductTypeId(value);
@@ -443,6 +491,12 @@ export function ProductForm({
                     ))}
                   </SelectContent>
                 </Select>
+                <AttributeOptionInput
+                  attribute={attribute}
+                  onAdded={addOption}
+                  onPendingChange={setAddingOption}
+                  disabled={pending || preparingImages || addingOption}
+                />
               </div>
             ))}
           </div>
@@ -487,6 +541,12 @@ export function ProductForm({
                     );
                   })}
                 </div>
+                <AttributeOptionInput
+                  attribute={attribute}
+                  onAdded={addOption}
+                  onPendingChange={setAddingOption}
+                  disabled={pending || preparingImages || addingOption}
+                />
               </div>
             ))}
             <Button type="button" variant="secondary" onClick={generateVariants}>
@@ -632,11 +692,13 @@ export function ProductForm({
         <Button
           type="button"
           onClick={handleSubmit}
-          disabled={pending || preparingImages}
+          disabled={pending || preparingImages || addingOption}
         >
           {preparingImages
             ? "Preparando fotos..."
-            : pending ? "Salvando..." : "Criar produto"}
+            : pending
+              ? "Salvando..."
+              : "Criar produto"}
         </Button>
       </div>
     </div>

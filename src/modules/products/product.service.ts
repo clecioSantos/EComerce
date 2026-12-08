@@ -5,6 +5,10 @@ import type { ProductStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db/prisma";
 import { slugify } from "@/lib/slug";
 import { safelyDeleteUnusedProductImages } from "./product-image.service";
+import {
+  mapProductType,
+  productTypeInclude,
+} from "@/modules/catalog/product-type.service";
 
 import type {
   CreateProductInput,
@@ -21,6 +25,7 @@ import type {
   ProductSummaryDTO,
   VariantAttributeDTO,
   VariantDTO,
+  ProductTypeDTO,
 } from "./types";
 
 export const productDetailInclude = {
@@ -388,6 +393,7 @@ export async function createProduct(input: CreateProductInput) {
 }
 
 export interface AdminProductEditVariant {
+  attributeValueIds?: string[];
   id: string;
   sku: string;
   name: string | null;
@@ -402,6 +408,8 @@ export interface AdminProductEditVariant {
 }
 
 export interface AdminProductEditDTO {
+  productType?: ProductTypeDTO;
+  assignments?: { attributeId: string; attributeValueId: string | null }[];
   id: string;
   name: string;
   slug: string;
@@ -425,6 +433,8 @@ export async function getProductForEdit(id: string): Promise<AdminProductEditDTO
   const product = await prisma.product.findUnique({
     where: { id },
     include: {
+      productType: { include: productTypeInclude },
+      assignments: true,
       images: { orderBy: { position: "asc" } },
       variants: {
         orderBy: { position: "asc" },
@@ -438,6 +448,11 @@ export async function getProductForEdit(id: string): Promise<AdminProductEditDTO
     product.images.find((image) => image.isPrimary) ?? product.images[0] ?? null;
 
   return {
+    productType: mapProductType(product.productType),
+    assignments: product.assignments.map((assignment) => ({
+      attributeId: assignment.attributeId,
+      attributeValueId: assignment.attributeValueId,
+    })),
     id: product.id,
     name: product.name,
     slug: product.slug,
@@ -478,6 +493,7 @@ export async function getProductForEdit(id: string): Promise<AdminProductEditDTO
       ).values(),
     ],
     variants: product.variants.map((variant) => ({
+      attributeValueIds: variant.attributes.map((link) => link.attributeValueId),
       id: variant.id,
       sku: variant.sku,
       name: variant.name,
@@ -497,7 +513,7 @@ export async function getProductForEdit(id: string): Promise<AdminProductEditDTO
 /**
  * Atualiza os dados básicos do produto e de suas variantes (preços, dados de
  * envio, SKU, status) e, opcionalmente, a galeria de fotos. Não altera a
- * composição de atributos/variantes.
+ * composição das variantes existentes; novas combinações são acrescentadas com estoque zero.
  */
 export async function updateProduct(input: UpdateProductInput) {
   const slug = await resolveProductSlug(input.name, input.slug, input.id);
@@ -507,6 +523,113 @@ export async function updateProduct(input: UpdateProductInput) {
       : null;
 
   const { product, removedImages } = await prisma.$transaction(async (tx) => {
+    if (input.assignments !== undefined) {
+      const current = await tx.product.findUniqueOrThrow({
+        where: { id: input.id },
+        select: { productTypeId: true },
+      });
+      const attributes = await tx.productAttribute.findMany({
+        where: { productTypeId: current.productTypeId, isVariantDefining: false },
+        include: { values: true },
+      });
+      if (
+        new Set(input.assignments.map((assignment) => assignment.attributeId)).size !==
+          input.assignments.length ||
+        input.assignments.some(
+          (assignment) =>
+            !attributes.some(
+              (attribute) =>
+                attribute.id === assignment.attributeId &&
+                ["SELECT", "COLOR"].includes(attribute.type) &&
+                attribute.values.some(
+                  (value) => value.id === assignment.attributeValueId,
+                ),
+            ),
+        )
+      )
+        throw new Error(
+          "Uma característica descritiva não pertence ao tipo deste produto.",
+        );
+      // Only the select fields sent by this form are replaced; raw/text assignments remain intact.
+      const optionAttributes = attributes
+        .filter((attribute) => ["SELECT", "COLOR"].includes(attribute.type))
+        .map((attribute) => attribute.id);
+      await tx.productAttributeAssignment.deleteMany({
+        where: { productId: input.id, attributeId: { in: optionAttributes } },
+      });
+      for (const assignment of input.assignments)
+        await tx.productAttributeAssignment.create({
+          data: {
+            productId: input.id,
+            attributeId: assignment.attributeId,
+            attributeValueId: assignment.attributeValueId,
+          },
+        });
+    }
+    if (input.newVariants?.length) {
+      const current = await tx.product.findUniqueOrThrow({
+        where: { id: input.id },
+        select: { productTypeId: true },
+      });
+      const attributes = await tx.productAttribute.findMany({
+        where: { productTypeId: current.productTypeId, isVariantDefining: true },
+        include: { values: true },
+      });
+      const valueToAttribute = new Map(
+        attributes.flatMap((attribute) =>
+          attribute.values.map((value) => [value.id, attribute.id] as const),
+        ),
+      );
+      const existing = await tx.productVariant.findMany({
+        where: { productId: input.id },
+        select: { signature: true, position: true },
+      });
+      const signatures = new Set(existing.map((variant) => variant.signature));
+      const lastPosition = Math.max(-1, ...existing.map((variant) => variant.position));
+      for (const [index, variant] of input.newVariants.entries()) {
+        const selected = variant.attributeValueIds.map((id) => valueToAttribute.get(id));
+        if (
+          selected.some((id) => !id) ||
+          new Set(selected).size !== selected.length ||
+          attributes.some(
+            (attribute) => attribute.isRequired && !selected.includes(attribute.id),
+          )
+        )
+          throw new Error(
+            "Selecione uma opção válida para cada característica obrigatória da nova variante.",
+          );
+        const signature = variantSignature(variant.attributeValueIds);
+        if (signatures.has(signature))
+          throw new Error("Esta combinação de características já existe no produto.");
+        signatures.add(signature);
+        await tx.productVariant.create({
+          data: {
+            productId: input.id,
+            sku: variant.sku,
+            signature,
+            name: variant.name ?? null,
+            price: variant.price ?? null,
+            compareAtPrice: variant.compareAtPrice ?? null,
+            weight: variant.weight ?? null,
+            width: variant.width ?? null,
+            height: variant.height ?? null,
+            length: variant.length ?? null,
+            barcode: variant.barcode ?? null,
+            isActive: variant.isActive,
+            position: lastPosition + index + 1,
+            attributes: {
+              create: variant.attributeValueIds.map((id) => ({
+                attributeId: valueToAttribute.get(id)!,
+                attributeValueId: id,
+              })),
+            },
+            inventory: {
+              create: { quantityOnHand: 0, reorderLevel: 0, allowBackorder: false },
+            },
+          },
+        });
+      }
+    }
     const replacesImages =
       input.images !== undefined || input.primaryImageUrl !== undefined;
     const imageWhere =

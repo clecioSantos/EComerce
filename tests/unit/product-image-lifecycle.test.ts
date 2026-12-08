@@ -1,9 +1,15 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({
-  product: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  product: {
+    findUnique: vi.fn(),
+    findUniqueOrThrow: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
   productImage: { findMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
-  productVariant: { update: vi.fn(), findMany: vi.fn() },
+  productVariant: { update: vi.fn(), findMany: vi.fn(), create: vi.fn() },
+  productAttribute: { findMany: vi.fn() },
   orderItem: { count: vi.fn() },
   inventory: { findFirst: vi.fn() },
   $transaction: vi.fn(),
@@ -44,6 +50,62 @@ beforeEach(() => {
 });
 
 describe("product image lifecycle", () => {
+  function prepareNewVariant() {
+    db.product.findUniqueOrThrow.mockResolvedValue({ productTypeId: "clothing" });
+    db.productAttribute.findMany.mockResolvedValue([
+      { id: "color", isRequired: true, values: [{ id: "blue" }, { id: "lilac" }] },
+      { id: "size", isRequired: true, values: [{ id: "medium" }] },
+    ]);
+    db.productVariant.findMany.mockResolvedValue([
+      {
+        id: "variant",
+        signature: "blue|medium",
+        position: 2,
+        attributes: [{ attributeValueId: "blue" }, { attributeValueId: "medium" }],
+      },
+    ]);
+    return updateProductSchema.parse({
+      ...input,
+      newVariants: [
+        {
+          sku: "NEW",
+          attributeValueIds: ["lilac", "medium"],
+          inventory: { quantityOnHand: 99 },
+        },
+      ],
+    });
+  }
+  it("acrescenta uma combinação com estoque zero sem alterar o estoque das variantes atuais", async () => {
+    const update = prepareNewVariant();
+    await updateProduct(update);
+    expect(db.productVariant.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        productId: "product",
+        sku: "NEW",
+        signature: "lilac|medium",
+        position: 3,
+        inventory: {
+          create: { quantityOnHand: 0, reorderLevel: 0, allowBackorder: false },
+        },
+      }),
+    });
+    expect(db.productVariant.update).toHaveBeenCalledWith({
+      where: { id: "variant" },
+      data: expect.not.objectContaining({ inventory: expect.anything() }),
+    });
+  });
+  it.each([
+    ["blue", "medium"],
+    ["lilac"],
+    ["foreign", "medium"],
+    ["lilac", "blue", "medium"],
+  ])("rejeita combinação duplicada, incompleta ou de outro tipo: %j", async (...ids) => {
+    const update = prepareNewVariant();
+    update.newVariants![0].attributeValueIds = ids;
+    await expect(updateProduct(update)).rejects.toThrow();
+    expect(db.productVariant.create).not.toHaveBeenCalled();
+    expect(db.productVariant.update).not.toHaveBeenCalled();
+  });
   it("only cleans replaced images after the database transaction commits", async () => {
     expect(await updateProduct(input)).toMatchObject({ id: "product" });
     expect(db.cleanup).toHaveBeenCalledWith([oldUrl]);

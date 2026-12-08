@@ -3,8 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProductSchema } from "@/modules/products/schemas";
 import type { ProductTypeDTO } from "@/modules/products/types";
 import { ProductForm } from "./product-form";
+import { ProductEditForm } from "./product-edit-form";
 
-const mocks = vi.hoisted(() => ({ create: vi.fn(), push: vi.fn(), refresh: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  push: vi.fn(),
+  refresh: vi.fn(),
+  option: vi.fn(),
+}));
+vi.mock("@/modules/catalog/attribute-option.actions", () => ({
+  addAttributeOption: mocks.option,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
 }));
@@ -58,6 +67,115 @@ afterEach(() => {
 });
 
 describe("cadastro de produto", () => {
+  it("adiciona uma cor sem sair do cadastro e preserva os dados das combinações já preenchidas", async () => {
+    const option = {
+      id: "new-color",
+      attributeId: "color",
+      value: "Lilás",
+      slug: "lilas",
+      position: 4,
+    };
+    mocks.option.mockResolvedValue({ ok: true, option });
+    mocks.create.mockResolvedValue({ ok: true, id: "new-product" });
+    render(<ProductForm productTypes={[productType]} categories={[]} />);
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Camiseta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Preto" }));
+    fireEvent.click(screen.getByRole("button", { name: "M" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gerar variantes" }));
+    fireEvent.change(screen.getByLabelText("SKU"), { target: { value: "SKU-MANTIDO" } });
+    fireEvent.click(screen.getByRole("button", { name: "+ Nova opção em Cor" }));
+    fireEvent.change(screen.getByLabelText("Nova opção em Cor"), {
+      target: { value: "Lilás" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar opção" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Lilás" })).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Gerar variantes" }));
+    expect(screen.getAllByLabelText("SKU")).toHaveLength(2);
+    expect(screen.getByDisplayValue("SKU-MANTIDO")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Criar produto" }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+    expect(mocks.create.mock.calls[0][1].variants[1].attributeValueIds).toContain(
+      "new-color",
+    );
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
+  it("na edição prepara apenas novas combinações sem substituir variantes existentes", async () => {
+    const color = productType.attributes[0].values[0].id;
+    const size = productType.attributes[1].values[1].id;
+    mocks.option.mockResolvedValue({
+      ok: true,
+      option: {
+        id: "new-color",
+        attributeId: "color",
+        value: "Lilás",
+        slug: "lilas",
+        position: 4,
+      },
+    });
+    mocks.create.mockResolvedValue({ ok: true, id: "existing" });
+    render(
+      <ProductEditForm
+        categories={[]}
+        product={{
+          id: "existing",
+          name: "Camiseta",
+          slug: "camiseta",
+          status: "ACTIVE",
+          basePrice: 99,
+          compareAtPrice: null,
+          categoryId: null,
+          brandId: null,
+          description: null,
+          shortDescription: null,
+          isFeatured: false,
+          conditionalEligible: true,
+          primaryImageUrl: null,
+          images: [],
+          imageAttributeOptions: [],
+          productType,
+          variants: [
+            {
+              id: "old-variant",
+              sku: "OLD-SKU",
+              name: null,
+              price: null,
+              compareAtPrice: null,
+              weight: null,
+              width: null,
+              height: null,
+              length: null,
+              barcode: null,
+              isActive: true,
+              attributeValueIds: [color, size],
+            },
+          ],
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "+ Nova opção em Cor" }));
+    fireEvent.change(screen.getByLabelText("Nova opção em Cor"), {
+      target: { value: "Lilás" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar opção" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Lilás" })).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "M" }));
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar combinações" }));
+    expect(screen.getByText("Lilás / M · estoque inicial: 0")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar combinações" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+    const payload = mocks.create.mock.calls[0][1];
+    expect(payload.variants).toEqual([
+      expect.objectContaining({ id: "old-variant", sku: "OLD-SKU" }),
+    ]);
+    expect(payload.newVariants).toHaveLength(1);
+    expect(payload.newVariants[0].attributeValueIds).toEqual(["new-color", size]);
+    expect(payload.newVariants[0]).not.toHaveProperty("inventory");
+  });
   it("aguarda a leitura das fotos e envia a cópia preparada", async () => {
     mocks.create.mockResolvedValue({ ok: true, id: "photo-product" });
     render(<ProductForm productTypes={[productType]} categories={[]} />);
