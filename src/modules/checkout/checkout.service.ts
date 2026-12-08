@@ -3,6 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/db/prisma";
 import { logger } from "@/lib/logger";
 import { getEnv } from "@/lib/env";
+import { normalizePayerEmail } from "@/modules/payments/providers/mercadopago/mapper";
 import { validateCardInstallments } from "@/modules/payments/installments.service";
 import type { CartDTO } from "@/modules/cart/types";
 import { getActiveCart, mapCart } from "@/modules/cart/cart.service";
@@ -274,6 +275,11 @@ export async function placeOrder(
     email: user?.email ?? input.customer.email,
     phone: input.customer.phone ?? null,
   };
+
+  // Fail before creating an order or reserving stock for a known invalid payer.
+  if (getEnv().PAYMENT_PROVIDER === "mercadopago") {
+    customer.email = normalizePayerEmail(customer.email);
+  }
 
   const discountById = new Map(
     summary.pricing.lines.map((line) => [line.id, line.discount]),

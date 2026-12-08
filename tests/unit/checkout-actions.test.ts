@@ -6,6 +6,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ getCurrentUser: m.user }));
 vi.mock("@/modules/checkout/checkout.service", () => ({ placeOrder: m.place }));
 import { placeOrderAction } from "@/modules/checkout/checkout.actions";
+import { MercadoPagoError } from "@/modules/payments/providers/mercadopago/errors";
 const request = () => ({
   customer: { name: "Nome do formulário", phone: "51999999999" },
   shippingAddress: {
@@ -47,6 +48,34 @@ it("conclui sem e-mail no formulário usando o cadastro autenticado", async () =
       },
     }),
   );
+});
+it("explica a recusa do cadastro sem pedir um campo ausente no checkout", async () => {
+  m.place.mockRejectedValue(
+    new MercadoPagoError({
+      kind: "validation",
+      code: "invalid_payer_email",
+      message: "payer.email must be a valid email",
+    }),
+  );
+  const result = await placeOrderAction(request());
+  expect(result.ok).toBe(false);
+  expect(result.error).toContain("e-mail cadastrado na sua conta");
+  expect(result.error).not.toContain("Informe um e-mail");
+});
+it("orienta o visitante a corrigir o e-mail do formulário se o provedor recusar", async () => {
+  m.user.mockResolvedValue(null);
+  m.place.mockRejectedValue(
+    new MercadoPagoError({
+      kind: "validation",
+      message: "payer.email must be a valid email",
+    }),
+  );
+  const result = await placeOrderAction({
+    ...request(),
+    customer: { ...request().customer, email: "guest@example.com" },
+  });
+  expect(result.ok).toBe(false);
+  expect(result.error).toContain("Informe um e-mail válido");
 });
 it.each(["", "not-an-email", "admin@ecommerce.local", "another-buyer@example.com"])(
   "ignora e-mail recebido do navegador (%s) antes da validação",

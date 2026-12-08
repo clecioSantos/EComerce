@@ -30,8 +30,10 @@ export interface PlaceOrderActionResult {
 }
 
 export async function placeOrderAction(input: unknown): Promise<PlaceOrderActionResult> {
+  let registeredCustomer = false;
   try {
     const user = await getCurrentUser();
+    registeredCustomer = Boolean(user);
     // Resolve the account before parsing: browser autofill or a stale session must
     // never replace the authenticated buyer's registered contact information.
     let request = input;
@@ -68,7 +70,7 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderAction
     if (error instanceof MercadoPagoError) {
       return {
         ok: false,
-        error: friendlyMercadoPagoMessage(error),
+        error: friendlyMercadoPagoMessage(error, { registeredCustomer }),
         detail: {
           kind: error.kind,
           status: error.status,

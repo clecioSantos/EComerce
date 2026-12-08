@@ -57,11 +57,17 @@ export function toHttpStatus(error: unknown): number {
 }
 
 /** Mensagem segura para o usuário final (sem detalhes internos). */
-export function friendlyMercadoPagoMessage(error: unknown): string {
+export function friendlyMercadoPagoMessage(
+  error: unknown,
+  options: { registeredCustomer?: boolean } = {},
+): string {
   if (!(error instanceof MercadoPagoError)) {
     return "Não foi possível processar o pagamento. Tente novamente.";
   }
   if (error.code === "invalid_payer_email" || /payer\.email/i.test(error.message)) {
+    if (options.registeredCustomer) {
+      return "O e-mail cadastrado na sua conta não pode ser usado no Mercado Pago. Solicite à loja a correção do cadastro para concluir o pagamento.";
+    }
     return "Informe um e-mail válido do comprador (ex.: nome@dominio.com).";
   }
   switch (error.kind) {

@@ -28,6 +28,10 @@ describe("splitName", () => {
 });
 
 describe("normalizePayerEmail", () => {
+  it.each(["admin@ecommerce.local", "admin@LOCALHOST", "user@dev.localhost"])(
+    "rejeita endereço local de desenvolvimento (%s)",
+    (email) => expect(() => normalizePayerEmail(email)).toThrow(/valid email/),
+  );
   it("normaliza para minúsculas e remove espaços", () => {
     expect(normalizePayerEmail("  Maria@Exemplo.COM ")).toBe("maria@exemplo.com");
   });

@@ -15,7 +15,11 @@ export function splitName(name: string): { firstName: string; lastName: string }
 /** Normaliza e valida o e-mail do pagador (o MP exige domínio com TLD). */
 export function normalizePayerEmail(value: string | null | undefined): string {
   const email = (value ?? "").trim().toLowerCase();
-  if (!EMAIL_PATTERN.test(email)) {
+  const domain = email.split("@")[1] ?? "";
+  // Local development addresses (including the seeded admin account) cannot
+  // receive mail and must not reach the payment API as a real buyer's email.
+  const localDomain = domain === "localhost" || /\.(local|localhost)$/.test(domain);
+  if (!EMAIL_PATTERN.test(email) || localDomain || email.length > 254) {
     throw new MercadoPagoError({
       kind: "validation",
       code: "invalid_payer_email",
