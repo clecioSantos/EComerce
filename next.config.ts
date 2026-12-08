@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   // Bound page-data and static-generation workers instead of using that CPU count.
   experimental: {
     cpus: 2,
+    // Proxy buffers the multipart body before Server Actions. Its 10 MB default
+    // truncates the gallery's allowed 20 MB uploads; leave room for the form.
+    proxyClientMaxBodySize: "22mb",
     serverActions: { bodySizeLimit: "22mb" },
   },
   // Keep OG tags in the initial head for every WhatsApp/Meta crawler variant.
