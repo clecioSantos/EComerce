@@ -52,6 +52,7 @@ async function seedUsers() {
     data: {
       name: "Administrador",
       email: "admin@ecommerce.local",
+      emailVerified: new Date(),
       passwordHash: hashSync("admin12345", 10),
       role: "ADMIN",
     },
@@ -61,6 +62,7 @@ async function seedUsers() {
     data: {
       name: "Cliente Exemplo",
       email: "cliente@ecommerce.local",
+      emailVerified: new Date(),
       passwordHash: hashSync("cliente12345", 10),
       role: "CUSTOMER",
       addresses: {
@@ -113,7 +115,17 @@ async function seedCategories() {
     data: { name: "Notebooks", slug: "notebooks", parentId: electronics.id, position: 1 },
   });
 
-  return { fashion, male, female, tshirts, pants, dresses, electronics, phones, notebooks };
+  return {
+    fashion,
+    male,
+    female,
+    tshirts,
+    pants,
+    dresses,
+    electronics,
+    phones,
+    notebooks,
+  };
 }
 
 async function seedClothingType() {
@@ -328,9 +340,9 @@ async function seedFoodType() {
 
 type AttributeValueMap = Map<string, { attributeId: string; id: string }>;
 
-function buildValueMap(
-  type: { attributes: { id: string; slug: string; values: { id: string; slug: string }[] }[] },
-): Map<string, AttributeValueMap> {
+function buildValueMap(type: {
+  attributes: { id: string; slug: string; values: { id: string; slug: string }[] }[];
+}): Map<string, AttributeValueMap> {
   const byAttribute = new Map<string, AttributeValueMap>();
   for (const attribute of type.attributes) {
     const valueMap: AttributeValueMap = new Map();
@@ -355,9 +367,7 @@ async function createVariant(params: {
     data: {
       productId: params.productId,
       sku: params.sku,
-      signature: variantSignature(
-        params.values.map((value) => value.attributeValueId),
-      ),
+      signature: variantSignature(params.values.map((value) => value.attributeValueId)),
       price: params.price,
       compareAtPrice: params.compareAtPrice ?? null,
       position: params.position,
@@ -390,7 +400,9 @@ async function createVariant(params: {
 async function main() {
   // Explicit opt-in prevents accidentally wiping real store data. Use scripts/refresh-fashion-demo.ts instead.
   if (process.env.ALLOW_DESTRUCTIVE_SEED !== "I_UNDERSTAND_THIS_DELETES_DATA") {
-    throw new Error("Seed antigo destrutivo bloqueado: ele apaga pedidos, clientes e produtos. Para o catálogo de roupas use npm run catalog:fashion-demo -- --apply. Para reset de banco descartável, configure ALLOW_DESTRUCTIVE_SEED=I_UNDERSTAND_THIS_DELETES_DATA explicitamente.");
+    throw new Error(
+      "Seed antigo destrutivo bloqueado: ele apaga pedidos, clientes e produtos. Para o catálogo de roupas use npm run catalog:fashion-demo -- --apply. Para reset de banco descartável, configure ALLOW_DESTRUCTIVE_SEED=I_UNDERSTAND_THIS_DELETES_DATA explicitamente.",
+    );
   }
   console.log("Limpando dados existentes...");
   await reset();
@@ -524,7 +536,8 @@ async function main() {
         assignments: {
           create: [
             {
-              attributeId: clothingValues.get("material")!.get(item.material)!.attributeId,
+              attributeId: clothingValues.get("material")!.get(item.material)!
+                .attributeId,
               attributeValueId: clothingValues.get("material")!.get(item.material)!.id,
             },
             {
@@ -547,8 +560,14 @@ async function main() {
           position: position++,
           stock: 10 + position,
           values: [
-            { attributeId: color(colorSlug).attributeId, attributeValueId: color(colorSlug).id },
-            { attributeId: size(sizeSlug).attributeId, attributeValueId: size(sizeSlug).id },
+            {
+              attributeId: color(colorSlug).attributeId,
+              attributeValueId: color(colorSlug).id,
+            },
+            {
+              attributeId: size(sizeSlug).attributeId,
+              attributeValueId: size(sizeSlug).id,
+            },
           ],
         });
       }
@@ -614,7 +633,10 @@ async function main() {
       values: [
         { attributeId: ramValue.attributeId, attributeValueId: ramValue.id },
         { attributeId: storageValue.attributeId, attributeValueId: storageValue.id },
-        { attributeId: eColor("prata").attributeId, attributeValueId: eColor("prata").id },
+        {
+          attributeId: eColor("prata").attributeId,
+          attributeValueId: eColor("prata").id,
+        },
       ],
     });
   }
