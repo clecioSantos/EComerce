@@ -263,7 +263,7 @@ export async function placeOrder(
   // O e-mail do pagador deve ser o do comprador autenticado (o mesmo do login),
   // nunca um valor arbitrário vindo do formulário.
   const user = userId
-    ? await prisma.user.findUnique({
+    ? await prisma.user.findUniqueOrThrow({
         where: { id: userId },
         select: { email: true, name: true },
       })

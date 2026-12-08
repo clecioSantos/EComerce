@@ -114,7 +114,7 @@ export function CheckoutForm({
   addresses: CustomerAddressDTO[];
   savedCards: SavedCardDTO[];
   canSaveAddress: boolean;
-  defaultCustomer: { name: string; email: string };
+  defaultCustomer: { name: string; email: string; phone?: string | null };
   paymentProvider: string;
   mercadoPagoEnvironment: "sandbox" | "production";
   mercadoPagoPublicKey: string | null;
@@ -159,7 +159,7 @@ export function CheckoutForm({
     defaultValues: {
       customerName: defaultCustomer.name,
       customerEmail: defaultCustomer.email,
-      customerPhone: defaultAddress?.phone ?? "",
+      customerPhone: defaultCustomer.phone || defaultAddress?.phone || "",
       recipient: defaultAddress?.recipient ?? defaultCustomer.name,
       line1: defaultAddress?.line1 ?? "",
       line2: defaultAddress?.line2 ?? "",
@@ -436,7 +436,7 @@ export function CheckoutForm({
       const orderInput = {
         customer: {
           name: values.customerName,
-          email: values.customerEmail,
+          ...(!canSaveAddress ? { email: values.customerEmail } : {}),
           phone: values.customerPhone || null,
         },
         shippingAddress: {
@@ -564,21 +564,18 @@ export function CheckoutForm({
               <Label htmlFor="customerName">Nome completo</Label>
               <Input id="customerName" required {...register("customerName")} />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="customerEmail">E-mail</Label>
-              <Input
-                id="customerEmail"
-                type="email"
-                required
-                readOnly={canSaveAddress}
-                {...register("customerEmail")}
-              />
-              {canSaveAddress ? (
-                <p className="text-muted-foreground text-xs">
-                  Usaremos o e-mail da sua conta para o pagamento.
-                </p>
-              ) : null}
-            </div>
+            {!canSaveAddress ? (
+              <div className="space-y-2">
+                <Label htmlFor="customerEmail">E-mail</Label>
+                <Input
+                  id="customerEmail"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  {...register("customerEmail")}
+                />
+              </div>
+            ) : null}
             <div className="space-y-2">
               <Label htmlFor="customerPhone">Telefone</Label>
               <Input id="customerPhone" {...register("customerPhone")} />

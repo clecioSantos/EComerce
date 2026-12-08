@@ -4,7 +4,7 @@ import Link from "next/link";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
-import { getSession } from "@/lib/auth/dal";
+import { getCurrentUser } from "@/lib/auth/dal";
 import { getEnv } from "@/lib/env";
 import { getCheckoutSummary } from "@/modules/checkout/checkout.service";
 import { listCustomerAddresses } from "@/modules/customers/customer.service";
@@ -29,10 +29,10 @@ export default async function CheckoutPage({
   const params = await searchParams;
   const couponCode = typeof params.coupon === "string" ? params.coupon : undefined;
 
-  const session = await getSession();
-  const summary = await getCheckoutSummary(session?.user?.id, { couponCode });
-  const addresses = session?.user?.id ? await listCustomerAddresses(session.user.id) : [];
-  const savedCards = session?.user?.id ? await listSavedCards(session.user.id) : [];
+  const user = await getCurrentUser();
+  const summary = await getCheckoutSummary(user?.id, { couponCode });
+  const addresses = user?.id ? await listCustomerAddresses(user.id) : [];
+  const savedCards = user?.id ? await listSavedCards(user.id) : [];
 
   const mercadoPagoEnvironment = resolveMercadoPagoEnvironment(
     getEnv().MERCADOPAGO_ENVIRONMENT,
@@ -84,10 +84,11 @@ export default async function CheckoutPage({
         couponCode={summary.coupon?.code ?? null}
         addresses={addresses}
         savedCards={savedCards}
-        canSaveAddress={Boolean(session?.user?.id)}
+        canSaveAddress={Boolean(user?.id)}
         defaultCustomer={{
-          name: session?.user?.name ?? "",
-          email: session?.user?.email ?? "",
+          name: user?.name ?? "",
+          email: user?.email ?? "",
+          phone: user?.phone ?? "",
         }}
         paymentProvider={getEnv().PAYMENT_PROVIDER}
         mercadoPagoEnvironment={mercadoPagoEnvironment}
