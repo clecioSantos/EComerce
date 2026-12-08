@@ -9,6 +9,7 @@ import { STORE_ID, ELIGIBILITY_LABELS } from "@/modules/conditional/rules";
 import { ActionForm, Field } from "@/components/conditional/action-form";
 import { CustomerConditionalLimits } from "@/components/conditional/customer-limits";
 import { CustomerCapacity } from "@/components/conditional/customer-capacity";
+import { PromoteCustomerButton } from "@/components/admin/promote-customer-button";
 import { formatDateTime } from "@/lib/format";
 export const dynamic = "force-dynamic";
 export default async function CustomerDetailPage({
@@ -22,7 +23,7 @@ export default async function CustomerDetailPage({
     where: { id },
     include: { addresses: true },
   });
-  if (!user || user.role !== "CUSTOMER") notFound();
+  if (!user) notFound();
   const [summary, history] = await Promise.all([
     customerSummary(id),
     prisma.conditionalProfileEvent.findMany({
@@ -62,6 +63,23 @@ export default async function CustomerDetailPage({
             {a.recipient} · {a.line1} · {a.city}/{a.state} · {a.postalCode}
           </p>
         ))}
+      </section>
+      <section className="bg-background space-y-3 rounded border p-5">
+        <h2 className="text-xl font-semibold">Acesso à loja</h2>
+        <p>Tipo de conta: {user.role === "ADMIN" ? "Administrador" : "Cliente"}</p>
+        {user.role === "CUSTOMER" ? (
+          <>
+            <p className="text-muted-foreground text-sm">
+              Administradores têm acesso completo ao painel e podem gerenciar a loja e
+              promover outras contas.
+            </p>
+            <PromoteCustomerButton userId={id} name={user.name ?? user.email} />
+          </>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            Esta conta já possui acesso ao painel administrativo.
+          </p>
+        )}
       </section>
       <Link href={`/admin/clientes/historico/${id}`} className="inline-block underline">
         Compras, devoluções e preferências do cliente

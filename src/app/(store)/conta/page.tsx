@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AddressBook } from "@/components/account/address-book";
+import { ChangePasswordForm } from "@/components/account/change-password-form";
 import { CardList } from "@/components/account/card-list";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -67,6 +68,11 @@ export default async function AccountPage() {
 
         <section className="rounded-lg border p-5">
           <AddressBook addresses={addresses} />
+        </section>
+
+        <section className="space-y-4 rounded-lg border p-5 md:col-span-2">
+          <h2 className="text-sm font-semibold">Alterar senha</h2>
+          <ChangePasswordForm />
         </section>
 
         <section className="rounded-lg border p-5 md:col-span-2">
