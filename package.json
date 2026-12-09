@@ -27,7 +27,8 @@
     "db:reset": "prisma migrate reset --force",
     "catalog:fashion-demo": "tsx scripts/refresh-fashion-demo.ts",
     "catalog:casual-beauty": "node scripts/import-casual-beauty.mjs",
-    "start:next-only": "next start"
+    "start:next-only": "next start",
+    "prebuild": "prisma migrate deploy"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
