@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { ProductFormSection } from "./product-form-section";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,12 +66,12 @@ function Photo({
   );
   return (
     <li className="space-y-3 rounded-md border p-3">
-      <div className="bg-muted relative aspect-[4/5] overflow-hidden rounded-md">
+      <div className="bg-muted relative mx-auto aspect-[4/5] w-28 overflow-hidden rounded-md">
         <Image
           src={image.preview || image.url}
           alt={image.alt || `Foto ${index + 1}`}
           fill
-          sizes="(max-width: 640px) 100vw, 240px"
+          sizes="112px"
           unoptimized
           className="object-contain"
         />
@@ -181,7 +182,7 @@ export function ProductImagesInput({
     );
   }
   return (
-    <section className="space-y-4" aria-label="Fotos do produto">
+    <ProductFormSection title="Fotos do produto" count={images.length}>
       <div className="space-y-2">
         <Label htmlFor="product-photos">
           Fotos do produto ({images.length}/{MAX_PRODUCT_IMAGES})
@@ -257,7 +258,9 @@ export function ProductImagesInput({
           enviadas ao salvar.
         </p>
         {preparing ? (
-          <p role="status" className="text-sm">Preparando fotos para envio…</p>
+          <p role="status" className="text-sm">
+            Preparando fotos para envio…
+          </p>
         ) : null}
         <p className="text-muted-foreground text-sm">
           Vincule uma foto a uma opção, como “Cor: Azul”. Ao selecionar essa opção na
@@ -298,6 +301,6 @@ export function ProductImagesInput({
           {error}
         </p>
       ) : null}
-    </section>
+    </ProductFormSection>
   );
 }

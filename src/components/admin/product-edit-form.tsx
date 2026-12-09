@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { AttributeOptionInput } from "./attribute-option-input";
 import { ProductVariantFields } from "./product-variant-fields";
+import { ProductFormSection } from "./product-form-section";
 import { buildVariantMatrix, variantSignature } from "@/modules/products/variant";
 import { generateVariantSku } from "@/modules/products/sku";
 import {
@@ -370,6 +371,14 @@ export function ProductEditForm({
             />
           </div>
 
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="description">Descrição</Label>
+            <Textarea
+              id="description"
+              value={form.description}
+              onChange={(event) => update({ description: event.target.value })}
+            />
+          </div>
           <div className="flex items-center gap-2 pt-6">
             <Checkbox
               id="isFeatured"
@@ -385,25 +394,6 @@ export function ProductEditForm({
               onCheckedChange={(value) => update({ conditionalEligible: value === true })}
             />
             <Label htmlFor="conditionalEligible">Disponível para venda condicional</Label>
-          </div>
-
-          <div className="space-y-2 sm:col-span-2">
-            <ProductImagesInput
-              onPreparingChange={setPreparingImages}
-              images={images}
-              options={imageOptions}
-              disabled={pending}
-              onChange={setImages}
-            />
-          </div>
-
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="description">Descrição</Label>
-            <Textarea
-              id="description"
-              value={form.description}
-              onChange={(event) => update({ description: event.target.value })}
-            />
           </div>
         </div>
       </section>
@@ -473,8 +463,10 @@ export function ProductEditForm({
       ) : null}
 
       {variantAttributes.length ? (
-        <section className="bg-background space-y-4 rounded-lg border p-5">
-          <h2 className="text-lg font-semibold">Adicionar características e variantes</h2>
+        <ProductFormSection
+          title="Adicionar características e variantes"
+          count={newVariants.length}
+        >
           <p className="text-muted-foreground text-sm">
             Cadastre uma opção ou selecione as combinações que deseja acrescentar. As
             variantes atuais e seus estoques serão mantidos. Novas variantes começam com
@@ -566,12 +558,11 @@ export function ProductEditForm({
               </Button>
             </div>
           ))}
-        </section>
+        </ProductFormSection>
       ) : null}
 
-      <section className="bg-background space-y-4 rounded-lg border p-5">
+      <ProductFormSection title="Variantes" count={variants.length}>
         <div>
-          <h2 className="text-lg font-semibold">Variantes</h2>
           <p className="text-muted-foreground text-sm">
             Preços e dados de envio por variante. Deixe o preço vazio para herdar o preço
             base.
@@ -702,7 +693,15 @@ export function ProductEditForm({
             </ProductVariantFields>
           ))}
         </div>
-      </section>
+      </ProductFormSection>
+
+      <ProductImagesInput
+        onPreparingChange={setPreparingImages}
+        images={images}
+        options={imageOptions}
+        disabled={pending}
+        onChange={setImages}
+      />
 
       {error ? <p className="text-destructive text-sm">{error}</p> : null}
 

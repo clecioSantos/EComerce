@@ -794,28 +794,64 @@ export async function updateVariantLogistics(input: VariantLogisticsInput) {
 }
 
 export async function deleteProduct(id: string) {
-  const orderItems = await prisma.orderItem.count({ where: { productId: id } });
-  if (orderItems > 0) {
-    throw new Error(
-      "Produto com histórico de pedidos não pode ser excluído. Arquive-o (status ARCHIVED).",
-    );
+  const emptyInventory = {
+    variant: { productId: id },
+    quantityOnHand: 0,
+    quantityReserved: 0,
+    quantityOnConditional: 0,
+    quantityQuarantined: 0,
+    movements: { none: {} },
+  };
+  let result;
+  try {
+    result = await prisma.$transaction(async (tx) => {
+      // Use the same inventory locks as sales and receipts before checking/removing zero rows.
+      await tx.$queryRaw`SELECT i.id FROM inventory i JOIN product_variants v ON v.id = i."variantId" WHERE v."productId" = ${id} ORDER BY i."variantId" FOR UPDATE OF i`;
+      const orderItems = await tx.orderItem.count({ where: { productId: id } });
+      if (orderItems > 0)
+        throw new Error(
+          "Produto com histórico de pedidos não pode ser excluído. Use o status Arquivado.",
+        );
+      const inventory = await tx.inventory.findFirst({
+        where: {
+          variant: { productId: id },
+          OR: [
+            { quantityOnHand: { not: 0 } },
+            { quantityReserved: { not: 0 } },
+            { quantityOnConditional: { not: 0 } },
+            { quantityQuarantined: { not: 0 } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (inventory)
+        throw new Error(
+          "Produto com saldo em estoque, reservas, condicional ou conferência não pode ser excluído. Use o status Arquivado.",
+        );
+      const history = await tx.inventory.findFirst({
+        where: { variant: { productId: id }, movements: { some: {} } },
+        select: { id: true },
+      });
+      if (history)
+        throw new Error(
+          "Produto com histórico de movimentações de estoque não pode ser excluído. Use o status Arquivado.",
+        );
+      const images = await tx.productImage.findMany({
+        where: { productId: id },
+        select: { url: true },
+      });
+      await tx.inventory.deleteMany({ where: emptyInventory });
+      const product = await tx.product.delete({ where: { id } });
+      return { images, product };
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003")
+      throw new Error(
+        "Este produto possui vínculos com pedidos, recebimentos, reservas ou outros registros. Use o status Arquivado para preservar o histórico.",
+      );
+    throw error;
   }
-
-  const inventory = await prisma.inventory.findFirst({
-    where: { variant: { productId: id } },
-    select: { id: true },
-  });
-  if (inventory) {
-    throw new Error(
-      "Produto com estoque registrado não pode ser excluído. Arquive-o (status ARCHIVED).",
-    );
-  }
-
-  const images = await prisma.productImage.findMany({
-    where: { productId: id },
-    select: { url: true },
-  });
-  const product = await prisma.product.delete({ where: { id } });
+  const { images, product } = result;
   await safelyDeleteUnusedProductImages(images.map((image) => image.url));
   return product;
 }

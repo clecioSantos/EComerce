@@ -5,6 +5,7 @@ import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { AttributeOptionInput } from "./attribute-option-input";
 import { ProductVariantFields } from "./product-variant-fields";
+import { ProductFormSection } from "./product-form-section";
 import {
   ProductImagesInput,
   productGallerySubmission,
@@ -420,27 +421,6 @@ export function ProductForm({
           </div>
 
           <div className="space-y-2 sm:col-span-2">
-            <ProductImagesInput
-              onPreparingChange={setPreparingImages}
-              images={images}
-              onChange={setImages}
-              disabled={pending}
-              options={variantAttributes.flatMap((attribute) =>
-                attribute.values
-                  .filter((value) =>
-                    variants.some((variant) =>
-                      variant.attributeValueIds.includes(value.id),
-                    ),
-                  )
-                  .map((value) => ({
-                    id: value.id,
-                    label: `${attribute.name}: ${value.value}`,
-                  })),
-              )}
-            />
-          </div>
-
-          <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="description">Descrição</Label>
             <Textarea
               id="description"
@@ -504,9 +484,8 @@ export function ProductForm({
         </section>
       ) : null}
 
-      <section className="bg-background space-y-4 rounded-lg border p-5">
+      <ProductFormSection title="Variantes" count={variants.length}>
         <div>
-          <h2 className="text-lg font-semibold">Variantes</h2>
           <p className="text-muted-foreground text-sm">
             Selecione os valores dos atributos de variante e gere as combinações.
           </p>
@@ -657,7 +636,24 @@ export function ProductForm({
             </div>
           </>
         ) : null}
-      </section>
+      </ProductFormSection>
+
+      <ProductImagesInput
+        onPreparingChange={setPreparingImages}
+        images={images}
+        onChange={setImages}
+        disabled={pending}
+        options={variantAttributes.flatMap((attribute) =>
+          attribute.values
+            .filter((value) =>
+              variants.some((variant) => variant.attributeValueIds.includes(value.id)),
+            )
+            .map((value) => ({
+              id: value.id,
+              label: `${attribute.name}: ${value.value}`,
+            })),
+        )}
+      />
 
       {error ? <p className="text-destructive text-sm">{error}</p> : null}
 

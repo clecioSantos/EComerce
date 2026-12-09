@@ -11,7 +11,8 @@ const db = vi.hoisted(() => ({
   productVariant: { update: vi.fn(), findMany: vi.fn(), create: vi.fn() },
   productAttribute: { findMany: vi.fn() },
   orderItem: { count: vi.fn() },
-  inventory: { findFirst: vi.fn() },
+  inventory: { findFirst: vi.fn(), deleteMany: vi.fn() },
+  $queryRaw: vi.fn(),
   $transaction: vi.fn(),
   cleanup: vi.fn(),
 }));
@@ -22,6 +23,7 @@ vi.mock("@/modules/products/product-image.service", () => ({
 }));
 import { updateProduct, deleteProduct } from "@/modules/products/product.service";
 import { updateProductSchema } from "@/modules/products/schemas";
+import { Prisma } from "@/generated/prisma/client";
 
 const oldUrl = "/uploads/products/12345678-1234-1234-1234-123456789012.webp";
 const input = updateProductSchema.parse({
@@ -117,11 +119,57 @@ describe("product image lifecycle", () => {
   });
   it("cleans images after deleting a product", async () => {
     await deleteProduct("product");
+    expect(db.inventory.findFirst).toHaveBeenNthCalledWith(1, {
+      where: {
+        variant: { productId: "product" },
+        OR: [
+          { quantityOnHand: { not: 0 } },
+          { quantityReserved: { not: 0 } },
+          { quantityOnConditional: { not: 0 } },
+          { quantityQuarantined: { not: 0 } },
+        ],
+      },
+      select: { id: true },
+    });
+    expect(db.inventory.deleteMany).toHaveBeenCalledWith({
+      where: {
+        variant: { productId: "product" },
+        quantityOnHand: 0,
+        quantityReserved: 0,
+        quantityOnConditional: 0,
+        quantityQuarantined: 0,
+        movements: { none: {} },
+      },
+    });
     expect(db.product.delete).toHaveBeenCalled();
     expect(db.cleanup).toHaveBeenCalledWith([oldUrl]);
     expect(db.product.delete.mock.invocationCallOrder[0]).toBeLessThan(
       db.cleanup.mock.invocationCallOrder[0],
     );
+  });
+  it("não exclui saldo físico, reservado, condicional ou em conferência", async () => {
+    db.inventory.findFirst.mockResolvedValueOnce({ id: "nonzero" });
+    await expect(deleteProduct("product")).rejects.toThrow("saldo em estoque");
+    expect(db.inventory.deleteMany).not.toHaveBeenCalled();
+    expect(db.product.delete).not.toHaveBeenCalled();
+  });
+  it("preserva movimentações mesmo quando os saldos voltaram a zero", async () => {
+    db.inventory.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "history" });
+    await expect(deleteProduct("product")).rejects.toThrow("histórico de movimentações");
+    expect(db.inventory.deleteMany).not.toHaveBeenCalled();
+    expect(db.cleanup).not.toHaveBeenCalled();
+  });
+  it("mantém as fotos e informa como arquivar quando existem outros vínculos", async () => {
+    db.product.delete.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("FK", {
+        code: "P2003",
+        clientVersion: "test",
+      }),
+    );
+    await expect(deleteProduct("product")).rejects.toThrow("vínculos");
+    expect(db.cleanup).not.toHaveBeenCalled();
   });
   it("preserves photos when product deletion is forbidden", async () => {
     db.orderItem.count.mockResolvedValue(1);
