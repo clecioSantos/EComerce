@@ -101,6 +101,38 @@ const product = {
 } as ProductDetailDTO;
 
 describe("product photos synchronized with variant choices", () => {
+  it("desabilita combinações inexistentes e permite trocar para uma cor com outros tamanhos", () => {
+    render(<PurchasePanel product={product} />);
+    fireEvent.click(screen.getByRole("button", { name: "G" }));
+    fireEvent.click(screen.getByRole("button", { name: "Verde" }));
+    expect(screen.getByRole("button", { name: "G" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "G" })).toHaveClass("opacity-40");
+    expect(screen.getByRole("button", { name: "Adicionar ao carrinho" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "M" }));
+    expect(screen.getByRole("button", { name: "Adicionar ao carrinho" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Azul" }));
+    expect(screen.getByRole("button", { name: "G" })).toBeEnabled();
+  });
+  it("indica estoque esgotado, respeita encomendas e permite solicitar aviso de reposição", () => {
+    const soldOut = {
+      ...product,
+      variants: product.variants.map((item) => ({
+        ...item,
+        inventory: item.inventory
+          ? { ...item.inventory, available: item.id === "Verde-M" ? 0 : 5 }
+          : null,
+      })),
+    };
+    const { unmount } = render(<PurchasePanel product={soldOut} />);
+    expect(screen.getByRole("button", { name: "Verde" })).toBeDisabled();
+    unmount();
+    render(<PurchasePanel product={soldOut} restockEnabled />);
+    const green = screen.getByRole("button", { name: "Verde" });
+    expect(green).toHaveClass("opacity-40");
+    fireEvent.click(green);
+    expect(screen.getByRole("button", { name: "Adicionar ao carrinho" })).toBeDisabled();
+    expect(screen.getByText("Esgotado")).toBeInTheDocument();
+  });
   it("changes color photos, preserves all photos in the carousel and keeps the photo when changing size", () => {
     render(
       <ProductMediaProvider product={product}>

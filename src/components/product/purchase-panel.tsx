@@ -91,9 +91,38 @@ export function PurchasePanel({
 
   function select(attributeId: string, valueId: string) {
     const next = { ...selection, [attributeId]: valueId };
+    const changedIndex = attributes.findIndex(
+      (attribute) => attribute.id === attributeId,
+    );
+    // Keep compatible choices, but clear later choices that no longer form a valid combination.
+    // Earlier fields remain changeable so disconnected combinations cannot trap the customer.
+    for (let index = changedIndex + 1; index < attributes.length; index++) {
+      const id = attributes[index].id;
+      if (next[id] && !optionVariants(index, next[id], next).length) delete next[id];
+    }
     setSelection(next);
     media?.selectAttribute(valueId, next);
     setQuantity(1);
+  }
+
+  function optionVariants(index: number, valueId: string, selected = selection) {
+    const constraints = attributes.slice(0, index + 1).map((attribute, position) => ({
+      id: attribute.id,
+      valueId: position === index ? valueId : selected[attribute.id],
+    }));
+    return product.variants.filter(
+      (variant) =>
+        variant.isActive &&
+        constraints.every(
+          (choice) =>
+            !choice.valueId ||
+            variant.attributes.some(
+              (attribute) =>
+                attribute.attributeId === choice.id &&
+                attribute.valueId === choice.valueId,
+            ),
+        ),
+    );
   }
 
   function handleAdd() {
@@ -138,7 +167,7 @@ export function PurchasePanel({
         />
       </div>
 
-      {attributes.map((attribute) => (
+      {attributes.map((attribute, attributeIndex) => (
         <fieldset key={attribute.id} className="space-y-3">
           <legend className="text-sm font-medium">
             {attribute.name}
@@ -152,13 +181,29 @@ export function PurchasePanel({
           <div className="flex flex-wrap gap-2">
             {attribute.values.map((value) => {
               const isSelected = selection[attribute.id] === value.id;
+              const matches = optionVariants(attributeIndex, value.id);
+              const exists = matches.length > 0;
+              const inStock = matches.some(
+                (variant) =>
+                  variant.inventory?.allowBackorder ||
+                  (variant.inventory?.available ?? 0) > 0,
+              );
+              const unavailable = !exists || !inStock;
               return (
                 <Button
                   key={value.id}
                   type="button"
                   variant={isSelected ? "default" : "outline"}
                   size="sm"
-                  className="min-h-11 min-w-11 rounded-none px-4"
+                  className={`min-h-11 min-w-11 rounded-none px-4 ${unavailable ? "line-through opacity-40" : ""}`}
+                  disabled={!exists || (!inStock && !restockEnabled)}
+                  title={
+                    !exists
+                      ? "Indisponível para esta combinação"
+                      : !inStock
+                        ? "Esgotado"
+                        : undefined
+                  }
                   aria-pressed={isSelected}
                   onClick={() => select(attribute.id, value.id)}
                 >
