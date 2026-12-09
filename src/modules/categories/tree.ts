@@ -54,11 +54,13 @@ export function getAncestors<T extends CategoryLike>(
 ): T[] {
   const byId = new Map(categories.map((category) => [category.id, category]));
   const ancestors: T[] = [];
+  const visited = new Set([categoryId]);
   let current = byId.get(categoryId);
 
   while (current?.parentId) {
     const parent = byId.get(current.parentId);
-    if (!parent) break;
+    if (!parent || visited.has(parent.id)) break;
+    visited.add(parent.id);
     ancestors.unshift(parent);
     current = parent;
   }
@@ -79,12 +81,16 @@ export function getDescendantIds<T extends CategoryLike>(
   }
 
   const result: string[] = [];
-  const visit = (id: string) => {
+  const visited = new Set([categoryId]);
+  const pending = [categoryId];
+  while (pending.length) {
+    const id = pending.pop()!;
     for (const child of childrenByParent.get(id) ?? []) {
+      if (visited.has(child.id)) continue;
+      visited.add(child.id);
       result.push(child.id);
-      visit(child.id);
+      pending.push(child.id);
     }
-  };
-  visit(categoryId);
+  }
   return result;
 }

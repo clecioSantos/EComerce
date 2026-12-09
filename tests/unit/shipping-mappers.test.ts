@@ -38,13 +38,13 @@ describe("buildShippingItems", () => {
     expect(item.unitPrice).toBe(99);
   });
 
-  it("preserva dimensões ausentes como null (sem valores fictícios)", () => {
+  it("resolve dimensões ausentes com os padrões do sistema", () => {
     const [item] = buildShippingItems([
       cartItem({ width: null, height: null, length: null }),
     ]);
-    expect(item.width).toBeNull();
-    expect(item.height).toBeNull();
-    expect(item.length).toBeNull();
+    expect(item.width).toBe(20);
+    expect(item.height).toBe(5);
+    expect(item.length).toBe(30);
   });
 });
 

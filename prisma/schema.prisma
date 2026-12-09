@@ -42,6 +42,7 @@ model Store {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  categories Category[]
   products Product[]
   carts    Cart[]
   orders   Order[]
@@ -215,6 +216,12 @@ model Brand {
 }
 
 model Category {
+  storeId     String @default("legacy-store")
+  store       Store @relation(fields: [storeId], references: [id])
+  weight      Decimal? @db.Decimal(10, 3)
+  height      Decimal? @db.Decimal(10, 2)
+  width       Decimal? @db.Decimal(10, 2)
+  length      Decimal? @db.Decimal(10, 2)
   id          String   @id @default(cuid())
   name        String
   slug        String   @unique
@@ -232,6 +239,7 @@ model Category {
   promotions Promotion[]
 
   @@index([parentId])
+  @@index([storeId])
   @@map("categories")
 }
 

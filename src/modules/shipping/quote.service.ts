@@ -1,5 +1,7 @@
 import "server-only";
 
+import { logger } from "@/lib/logger";
+import { isShippingError } from "./errors";
 import { getEnv } from "@/lib/env";
 import { getStoreSettings } from "@/modules/settings/store-settings.service";
 
@@ -16,6 +18,7 @@ import { mergeShippingOptions } from "./services";
 import type { ShippingOption } from "./types";
 
 export { buildShippingItems, sumShippingItemsSubtotal };
+export { buildResolvedShippingItems } from "./logistics.service";
 export type { ShippingCartItemInput };
 
 export interface QuoteShippingForItemsParams {
@@ -48,6 +51,7 @@ export async function quoteShippingForItems(
     origin: originPostalCode,
     destination,
     services,
+    subtotal: params.subtotal,
     items: params.items.map((item) => ({
       variantId: item.variantId,
       quantity: item.quantity,
@@ -59,15 +63,36 @@ export async function quoteShippingForItems(
     })),
   });
 
-  const options = await withQuoteCache(cacheKey, () =>
-    provider.quote({
-      origin: originPostalCode ? { postalCode: originPostalCode } : null,
-      address: { postalCode: destination },
-      items: params.items,
-      subtotal: params.subtotal,
-      services,
-    }),
-  );
+  let options: ShippingOption[];
+  try {
+    options = await withQuoteCache(cacheKey, () =>
+      provider.quote({
+        origin: originPostalCode ? { postalCode: originPostalCode } : null,
+        address: { postalCode: destination },
+        items: params.items,
+        subtotal: params.subtotal,
+        services,
+      }),
+    );
+  } catch (error) {
+    // Preserve final logistics validation and unexpected application errors.
+    // External/configuration failures must not disable the independent pickup mode.
+    if (
+      provider.id !== "melhor-envio" ||
+      !isShippingError(error) ||
+      ![
+        "PROVIDER_AUTH",
+        "PROVIDER_TIMEOUT",
+        "PROVIDER_UNAVAILABLE",
+        "INVALID_RESPONSE",
+        "ORIGIN_NOT_CONFIGURED",
+        "NO_SERVICES",
+      ].includes(error.code)
+    )
+      throw error;
+    logger.warn({ event: "SHIPPING_PICKUP_ONLY", code: error.code });
+    return [pickupShippingOption()];
+  }
 
   // Retirada na loja está sempre disponível (frete grátis), além das opções
   // cotadas no Melhor Envio.

@@ -4,7 +4,7 @@ vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
 vi.mock("@/modules/cart/cart.service", () => ({ getActiveCart: vi.fn() }));
 vi.mock("@/modules/shipping/quote.service", () => ({
-  buildShippingItems: vi.fn(),
+  buildResolvedShippingItems: vi.fn(),
   sumShippingItemsSubtotal: vi.fn(),
   quoteShippingForItems: vi.fn(),
 }));
@@ -14,7 +14,7 @@ import { getSession } from "@/lib/auth/dal";
 import { getActiveCart } from "@/modules/cart/cart.service";
 import { MissingShippingDataError, ShippingError } from "@/modules/shipping/errors";
 import {
-  buildShippingItems,
+  buildResolvedShippingItems,
   quoteShippingForItems,
   sumShippingItemsSubtotal,
 } from "@/modules/shipping/quote.service";
@@ -22,7 +22,7 @@ import type { ShippingOption } from "@/modules/shipping/types";
 
 const getSessionMock = vi.mocked(getSession);
 const getActiveCartMock = vi.mocked(getActiveCart);
-const buildItemsMock = vi.mocked(buildShippingItems);
+const buildItemsMock = vi.mocked(buildResolvedShippingItems);
 const sumMock = vi.mocked(sumShippingItemsSubtotal);
 const quoteMock = vi.mocked(quoteShippingForItems);
 
@@ -50,7 +50,7 @@ beforeEach(() => {
   getActiveCartMock.mockResolvedValue({
     items: [{ variantId: "v1", product: { name: "Produto" } }],
   } as never);
-  buildItemsMock.mockReturnValue([{ variantId: "v1", quantity: 1 }] as never);
+  buildItemsMock.mockResolvedValue([{ variantId: "v1", quantity: 1 }] as never);
   sumMock.mockReturnValue(100);
   quoteMock.mockResolvedValue([option]);
 });

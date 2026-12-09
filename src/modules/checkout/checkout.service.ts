@@ -33,7 +33,7 @@ import {
 } from "@/modules/promotions/promotion.service";
 import {
   quoteShippingForItems,
-  buildShippingItems,
+  buildResolvedShippingItems,
 } from "@/modules/shipping/quote.service";
 import { friendlyShippingMessage } from "@/modules/shipping/errors";
 import type { ShippingItem, ShippingOption } from "@/modules/shipping/types";
@@ -57,7 +57,7 @@ async function loadContext(userId?: string | null): Promise<CheckoutContext | nu
   // O include do carrinho já traz o produto (basePrice/categoryId) e a variante
   // (dados logísticos), evitando queries extras.
   const cart = mapCart(rawCart);
-  const shippingItems = buildShippingItems(rawCart.items);
+  const shippingItems = await buildResolvedShippingItems(rawCart.items);
 
   const lines: PricingLineInput[] = rawCart.items.map((item) => {
     const unitPrice =

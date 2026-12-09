@@ -1,6 +1,12 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { multiplyMoney, roundMoney } from "@/modules/pricing/engine";
 
+import {
+  resolveLogistics,
+  type LogisticsCategory,
+  type LogisticsInput,
+} from "./logistics";
+
 import type { ShippingItem } from "./types";
 
 type NumericInput = Prisma.Decimal | number | string | null | undefined;
@@ -23,24 +29,36 @@ export interface ShippingCartItemInput {
     height: NumericInput;
     length: NumericInput;
   };
-  product: { basePrice: NumericInput };
+  product: LogisticsInput & {
+    basePrice: NumericInput;
+    storeId?: string;
+    categoryId?: string | null;
+  };
 }
 
 /**
  * Mapeia itens do carrinho para o formato de cotação. A fonte é sempre o banco:
  * pesos/dimensões/preços nunca vêm do cliente.
  */
-export function buildShippingItems(items: ShippingCartItemInput[]): ShippingItem[] {
+export function buildShippingItems(
+  items: ShippingCartItemInput[],
+  categories: ReadonlyMap<string, LogisticsCategory> = new Map(),
+): ShippingItem[] {
   return items.map((item) => ({
     variantId: item.variantId,
     sku: item.variant.sku,
     quantity: item.quantity,
     unitPrice:
       toNumberOrNull(item.variant.price) ?? toNumberOrNull(item.product.basePrice) ?? 0,
-    weight: toNumberOrNull(item.variant.weight),
-    width: toNumberOrNull(item.variant.width),
-    height: toNumberOrNull(item.variant.height),
-    length: toNumberOrNull(item.variant.length),
+    ...resolveLogistics(
+      {
+        variant: item.variant,
+        product: item.product,
+        storeId: item.product.storeId,
+        categoryId: item.product.categoryId,
+      },
+      categories,
+    ).values,
   }));
 }
 
