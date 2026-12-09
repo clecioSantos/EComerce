@@ -35,12 +35,24 @@ export const receiptSchema = z
       .array(
         z.object({
           variantId: z.string().min(1),
-          quantity: z.number().int().min(1).max(100000),
-          unitCost: z.number().finite().min(0).max(9999999).multipleOf(0.0001),
+          quantity: z.number().int().min(0).max(100000),
+          unitCost: z
+            .number()
+            .finite()
+            .min(0)
+            .max(9999999)
+            .multipleOf(0.0001)
+            .nullish()
+            .transform((cost) => cost ?? null),
         }),
       )
       .min(1)
-      .max(100),
+      .max(100)
+      .transform((items) => items.filter((item) => item.quantity > 0))
+      .refine(
+        (items) => items.length > 0,
+        "Adicione pelo menos um produto com quantidade maior que zero.",
+      ),
   })
   .refine(
     (v) => new Set(v.items.map((i) => i.variantId)).size === v.items.length,
@@ -107,7 +119,7 @@ export async function receivePurchase(actor: string, value: unknown) {
           if (!v?.inventory) throw new Error("Variante ou estoque não encontrado.");
           if (v.product.currency !== "BRL")
             throw new Error("Recebimentos e custos de fornecedor operam em BRL.");
-          const total = new Decimal(i.unitCost)
+          const total = new Decimal(i.unitCost ?? 0)
             .mul(i.quantity)
             .plus(freight[n])
             .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
@@ -117,12 +129,15 @@ export async function receivePurchase(actor: string, value: unknown) {
             freightShare: freight[n],
             totalCost: total,
             previousCost: v.averageCost == null ? null : Number(v.averageCost),
-            averageCost: weightedCost(
-              v.averageCost == null ? null : Number(v.averageCost),
-              v.inventory.quantityOnHand,
-              i.quantity,
-              total,
-            ),
+            averageCost:
+              i.unitCost == null
+                ? null
+                : weightedCost(
+                    v.averageCost == null ? null : Number(v.averageCost),
+                    v.inventory.quantityOnHand,
+                    i.quantity,
+                    total,
+                  ),
           };
         });
       const total = lines

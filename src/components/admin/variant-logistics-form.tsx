@@ -21,6 +21,7 @@ import { updateVariantLogisticsAction } from "@/modules/admin/admin.actions";
 export interface VariantLogisticsFormProps {
   variantId: string;
   sku: string;
+  variantLabel?: string;
   weight: number | null;
   width: number | null;
   height: number | null;
@@ -34,6 +35,7 @@ function toValue(value: number | null): string {
 export function VariantLogisticsForm({
   variantId,
   sku,
+  variantLabel,
   weight,
   width,
   height,
@@ -84,6 +86,9 @@ export function VariantLogisticsForm({
         <DialogHeader>
           <DialogTitle>Dados para envio</DialogTitle>
           <DialogDescription>
+            {variantLabel ? (
+              <span className="mb-1 block font-medium">{variantLabel}</span>
+            ) : null}
             SKU {sku}. Informe peso (kg) e dimensões (cm) para o cálculo de frete.
           </DialogDescription>
         </DialogHeader>

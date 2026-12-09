@@ -20,9 +20,8 @@ export function PurchaseReceiptForm({
   const [lines, setLines] = useState<BasketLine[]>([]),
     [supplier, setSupplier] = useState(""),
     [invoice, setInvoice] = useState(""),
-    [freight, setFreight] = useState("0"),
+    [freight, setFreight] = useState(""),
     [notes, setNotes] = useState(""),
-    [confirmed, setConfirmed] = useState(false),
     [pending, start] = useTransition(),
     [error, setError] = useState("");
   const total = amount(
@@ -36,27 +35,32 @@ export function PurchaseReceiptForm({
   );
   function reset() {
     key.current = null;
-    setConfirmed(false);
   }
   return (
     <form
       className="bg-background min-w-0 space-y-4 rounded-lg border p-5"
       onSubmit={(e) => {
         e.preventDefault();
+        if (!lines.some((line) => line.quantity > 0)) {
+          setError("Adicione pelo menos um produto com quantidade maior que zero.");
+          return;
+        }
         key.current ??= crypto.randomUUID();
         start(async () => {
           setError("");
           const r = await purchaseAction({
             supplierId: supplier,
             invoice,
-            freight: Number(freight),
+            freight: freight.trim() ? Number(freight) : undefined,
             notes,
             idempotencyKey: key.current,
-            items: lines.map((l) => ({
-              variantId: l.id,
-              quantity: l.quantity,
-              unitCost: Number(l.purchaseCost),
-            })),
+            items: lines
+              .filter((line) => line.quantity > 0)
+              .map((l) => ({
+                variantId: l.id,
+                quantity: l.quantity,
+                unitCost: l.purchaseCost?.trim() ? Number(l.purchaseCost) : null,
+              })),
           });
           if (!r.ok) {
             setError(r.error);
@@ -64,7 +68,6 @@ export function PurchaseReceiptForm({
           } else {
             toast.success(`Entrada ${r.number} registrada.`);
             setLines([]);
-            setConfirmed(false);
             key.current = null;
             router.refresh();
           }
@@ -104,7 +107,7 @@ export function PurchaseReceiptForm({
         </details>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid min-w-0 gap-1 text-sm">
-            Nota / referência
+            Nota / referência (opcional)
             <Input
               value={invoice}
               maxLength={100}
@@ -125,13 +128,12 @@ export function PurchaseReceiptForm({
           }}
         />
         <label className="grid max-w-xs gap-1 text-sm">
-          Frete da compra (R$)
+          Frete da compra (R$) — opcional
           <Input
             type="number"
             min="0"
             step="0.01"
             value={freight}
-            required
             onChange={(e) => {
               setFreight(e.target.value);
               reset();
@@ -139,7 +141,7 @@ export function PurchaseReceiptForm({
           />
         </label>
         <label className="grid min-w-0 gap-1 text-sm">
-          Observações
+          Observações (opcional)
           <Input
             value={notes}
             maxLength={1000}
@@ -149,26 +151,16 @@ export function PurchaseReceiptForm({
             }}
           />
         </label>
-        <p className="font-semibold">Total recebido: {formatCurrency(total)}</p>
+        <p className="font-semibold">
+          Total dos custos informados: {formatCurrency(total)}
+        </p>
         <p className="text-muted-foreground text-xs">
           O frete é distribuído pela quantidade recebida. Custos não informados ficam
           identificados no relatório financeiro.
         </p>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={confirmed}
-            onChange={(e) => setConfirmed(e.target.checked)}
-          />
-          Conferi as peças, as quantidades e os custos e autorizo a entrada no estoque.
-        </label>
         <Button
           type="submit"
-          disabled={
-            !confirmed ||
-            !lines.length ||
-            lines.some((l) => l.purchaseCost === "" || l.purchaseCost == null)
-          }
+          disabled={pending || !lines.some((line) => line.quantity > 0)}
         >
           {pending ? "Recebendo…" : "Concluir recebimento"}
         </Button>

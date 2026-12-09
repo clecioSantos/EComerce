@@ -84,7 +84,7 @@ export function ProductBasket({
                 <Input
                   aria-label={`Quantidade de ${l.sku}`}
                   type="number"
-                  min="1"
+                  min={receiving ? 0 : 1}
                   max={receiving ? 100000 : 999}
                   step="1"
                   value={l.quantity}
@@ -100,14 +100,13 @@ export function ProductBasket({
               </label>
               {receiving ? (
                 <label className="grid gap-1 text-xs">
-                  Custo unitário (R$)
+                  Custo unitário (R$) — opcional
                   <Input
                     aria-label={`Custo de ${l.sku}`}
                     type="number"
                     min="0"
                     max="9999999"
                     step="0.0001"
-                    required
                     value={l.purchaseCost ?? ""}
                     disabled={disabled}
                     onChange={(e) =>

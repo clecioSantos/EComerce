@@ -1605,7 +1605,7 @@ model PurchaseReceiptLine {
   receiptId String
   variantId String
   quantity Int
-  unitCost Decimal @db.Decimal(12,4)
+  unitCost Decimal? @db.Decimal(12,4)
   freightShare Decimal @db.Decimal(12,2)
   totalCost Decimal @db.Decimal(12,2)
   previousCost Decimal? @db.Decimal(12,4)

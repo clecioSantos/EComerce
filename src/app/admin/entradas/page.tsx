@@ -48,8 +48,11 @@ export default async function ReceiptsPage() {
               {r.lines.map((l) => (
                 <li key={l.id} className="border-t py-2">
                   {l.quantity}× {l.variant.product.name} · {l.variant.sku} · Custo
-                  unitário {formatCurrency(Number(l.unitCost))} · Custo médio após
-                  entrada:{" "}
+                  unitário{" "}
+                  {l.unitCost == null
+                    ? "Não informado"
+                    : formatCurrency(Number(l.unitCost))}{" "}
+                  · Custo médio após entrada:{" "}
                   {l.averageCost == null
                     ? "Custo não informado"
                     : formatCurrency(Number(l.averageCost))}
