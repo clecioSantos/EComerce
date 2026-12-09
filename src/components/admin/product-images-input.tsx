@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { Trash2 } from "lucide-react";
 import { ProductFormSection } from "./product-form-section";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -65,52 +66,57 @@ function Photo({
     [image.preview],
   );
   return (
-    <li className="space-y-3 rounded-md border p-3">
-      <div className="bg-muted relative mx-auto aspect-[4/5] w-28 overflow-hidden rounded-md">
+    <li className="grid min-w-0 grid-cols-[80px_minmax(0,1fr)] gap-3 rounded-md border p-3">
+      <div className="bg-muted relative aspect-[4/5] w-20 overflow-hidden rounded-md">
         <Image
           src={image.preview || image.url}
           alt={image.alt || `Foto ${index + 1}`}
           fill
-          sizes="112px"
+          sizes="80px"
           unoptimized
           className="object-contain"
         />
       </div>
-      <Label htmlFor={`photo-link-${image.key}`}>
-        Característica da foto {index + 1}
-      </Label>
-      <select
-        id={`photo-link-${image.key}`}
-        className="bg-background h-10 w-full rounded-md border px-2 text-sm"
-        disabled={disabled}
-        value={image.attributeValueId || ""}
-        onChange={(event) =>
-          onUpdate({ attributeValueId: event.target.value || null, variantId: null })
-        }
-      >
-        <option value="">Sem vínculo (foto geral)</option>
-        {image.attributeValueId &&
-        !options.some((option) => option.id === image.attributeValueId) ? (
-          <option value={image.attributeValueId}>
-            Característica indisponível — escolha outra
-          </option>
-        ) : null}
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <Label htmlFor={`photo-alt-${image.key}`}>Descrição da foto {index + 1}</Label>
-      <Input
-        id={`photo-alt-${image.key}`}
-        maxLength={160}
-        value={image.alt}
-        disabled={disabled}
-        placeholder="Ex.: Blusa azul, vista de frente"
-        onChange={(event) => onUpdate({ alt: event.target.value })}
-      />
-      <div className="flex flex-wrap gap-2">
+      <div className="min-w-0 space-y-2">
+        <Label className="text-xs" htmlFor={`photo-link-${image.key}`}>
+          Característica da foto {index + 1}
+        </Label>
+        <select
+          id={`photo-link-${image.key}`}
+          className="bg-background h-9 w-full min-w-0 rounded-md border px-2 text-xs"
+          disabled={disabled}
+          value={image.attributeValueId || ""}
+          onChange={(event) =>
+            onUpdate({ attributeValueId: event.target.value || null, variantId: null })
+          }
+        >
+          <option value="">Sem vínculo (foto geral)</option>
+          {image.attributeValueId &&
+          !options.some((option) => option.id === image.attributeValueId) ? (
+            <option value={image.attributeValueId}>
+              Característica indisponível — escolha outra
+            </option>
+          ) : null}
+          {options.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <Label className="text-xs" htmlFor={`photo-alt-${image.key}`}>
+          Descrição da foto {index + 1}
+        </Label>
+        <Input
+          className="h-9 min-w-0 text-xs"
+          id={`photo-alt-${image.key}`}
+          maxLength={160}
+          value={image.alt}
+          disabled={disabled}
+          placeholder="Ex.: Blusa azul, vista de frente"
+          onChange={(event) => onUpdate({ alt: event.target.value })}
+        />
+      </div>
+      <div className="col-span-2 flex flex-wrap gap-2">
         <Button
           type="button"
           size="sm"
@@ -123,7 +129,7 @@ function Photo({
         </Button>
         <Button
           type="button"
-          size="sm"
+          size="icon-sm"
           variant="outline"
           aria-label={`Mover foto ${index + 1} para antes`}
           disabled={disabled || index === 0}
@@ -133,7 +139,7 @@ function Photo({
         </Button>
         <Button
           type="button"
-          size="sm"
+          size="icon-sm"
           variant="outline"
           aria-label={`Mover foto ${index + 1} para depois`}
           disabled={disabled || isLast}
@@ -143,12 +149,14 @@ function Photo({
         </Button>
         <Button
           type="button"
-          size="sm"
+          size="icon-sm"
           variant="outline"
+          aria-label={`Remover foto ${index + 1}`}
+          title={`Remover foto ${index + 1}`}
           disabled={disabled}
           onClick={onRemove}
         >
-          Remover foto {index + 1}
+          <Trash2 aria-hidden="true" className="size-4" />
         </Button>
       </div>
     </li>
@@ -182,13 +190,14 @@ export function ProductImagesInput({
     );
   }
   return (
-    <ProductFormSection title="Fotos do produto" count={images.length}>
+    <section aria-label="Fotos do produto" className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="product-photos">
-          Fotos do produto ({images.length}/{MAX_PRODUCT_IMAGES})
+          Adicionar imagens ({images.length}/{MAX_PRODUCT_IMAGES})
         </Label>
         <Input
           id="product-photos"
+          aria-label={`Fotos do produto (${images.length}/${MAX_PRODUCT_IMAGES})`}
           type="file"
           multiple
           accept="image/jpeg,image/png,image/webp,image/avif"
@@ -262,45 +271,47 @@ export function ProductImagesInput({
             Preparando fotos para envio…
           </p>
         ) : null}
+      </div>
+      <ProductFormSection title="Fotos do produto" count={images.length}>
         <p className="text-muted-foreground text-sm">
           Vincule uma foto a uma opção, como “Cor: Azul”. Ao selecionar essa opção na
           loja, a primeira foto vinculada será exibida. Todas continuam no carrossel.
         </p>
-      </div>
-      <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {images.map((image, index) => (
-          <Photo
-            key={image.key}
-            image={image}
-            index={index}
-            isLast={index === images.length - 1}
-            options={options}
-            disabled={disabled || preparing}
-            onUpdate={(patch) => update(index, patch)}
-            onMove={(direction) => {
-              const target = index + direction;
-              if (target < 0 || target >= images.length) return;
-              const reordered = [...images];
-              [reordered[index], reordered[target]] = [
-                reordered[target],
-                reordered[index],
-              ];
-              onChange(reordered);
-            }}
-            onRemove={() => {
-              const remaining = images.filter((_, i) => i !== index);
-              if (image.isPrimary && remaining[0])
-                remaining[0] = { ...remaining[0], isPrimary: true };
-              onChange(remaining);
-            }}
-          />
-        ))}
-      </ol>
+        <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {images.map((image, index) => (
+            <Photo
+              key={image.key}
+              image={image}
+              index={index}
+              isLast={index === images.length - 1}
+              options={options}
+              disabled={disabled || preparing}
+              onUpdate={(patch) => update(index, patch)}
+              onMove={(direction) => {
+                const target = index + direction;
+                if (target < 0 || target >= images.length) return;
+                const reordered = [...images];
+                [reordered[index], reordered[target]] = [
+                  reordered[target],
+                  reordered[index],
+                ];
+                onChange(reordered);
+              }}
+              onRemove={() => {
+                const remaining = images.filter((_, i) => i !== index);
+                if (image.isPrimary && remaining[0])
+                  remaining[0] = { ...remaining[0], isPrimary: true };
+                onChange(remaining);
+              }}
+            />
+          ))}
+        </ol>
+      </ProductFormSection>
       {error ? (
         <p role="alert" className="text-destructive text-sm">
           {error}
         </p>
       ) : null}
-    </ProductFormSection>
+    </section>
   );
 }

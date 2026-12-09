@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AttributeOptionInput } from "./attribute-option-input";
 import { ProductVariantFields } from "./product-variant-fields";
 import { ProductFormSection } from "./product-form-section";
+import { ComparePriceHelp } from "./compare-price-help";
 import {
   ProductImagesInput,
   productGallerySubmission,
@@ -409,7 +410,10 @@ export function ProductForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="compareAtPrice">Preço comparativo (R$)</Label>
+            <div className="flex items-center gap-2">
+              <Label htmlFor="compareAtPrice">Preço comparativo (R$)</Label>
+              <ComparePriceHelp />
+            </div>
             <Input
               id="compareAtPrice"
               type="text"

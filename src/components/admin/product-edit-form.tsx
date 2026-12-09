@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AttributeOptionInput } from "./attribute-option-input";
 import { ProductVariantFields } from "./product-variant-fields";
 import { ProductFormSection } from "./product-form-section";
+import { ComparePriceHelp } from "./compare-price-help";
 import { buildVariantMatrix, variantSignature } from "@/modules/products/variant";
 import { generateVariantSku } from "@/modules/products/sku";
 import {
@@ -360,7 +361,10 @@ export function ProductEditForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="compareAtPrice">Preço comparativo (R$)</Label>
+            <div className="flex items-center gap-2">
+              <Label htmlFor="compareAtPrice">Preço comparativo (R$)</Label>
+              <ComparePriceHelp />
+            </div>
             <Input
               id="compareAtPrice"
               type="text"
@@ -609,8 +613,14 @@ export function ProductEditForm({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs">Preço comparativo</Label>
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor={`variant-compare-price-${index}`} className="text-xs">
+                      Preço comparativo
+                    </Label>
+                    <ComparePriceHelp />
+                  </div>
                   <Input
+                    id={`variant-compare-price-${index}`}
                     type="text"
                     inputMode="decimal"
                     step="0.01"

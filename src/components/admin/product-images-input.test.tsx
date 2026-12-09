@@ -43,6 +43,10 @@ describe("product gallery editor", () => {
       );
     }
     render(<Editor />);
+    expect(
+      screen.getByRole("heading", { name: /^Fotos do produto/ }).closest("details"),
+    ).not.toHaveAttribute("open");
+    expect(screen.getByLabelText("Fotos do produto (0/12)")).toBeVisible();
     fireEvent.change(screen.getByLabelText("Fotos do produto (0/12)"), {
       target: {
         files: [
@@ -52,6 +56,7 @@ describe("product gallery editor", () => {
       },
     });
     await waitFor(() => expect(latest).toHaveLength(2));
+    fireEvent.click(screen.getByRole("heading", { name: /^Fotos do produto/ }));
     fireEvent.change(screen.getByRole("combobox", { name: "Característica da foto 1" }), {
       target: { value: "blue" },
     });

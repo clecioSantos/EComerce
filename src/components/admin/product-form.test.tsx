@@ -78,6 +78,7 @@ describe("cadastro de produto", () => {
     mocks.option.mockResolvedValue({ ok: true, option });
     mocks.create.mockResolvedValue({ ok: true, id: "new-product" });
     render(<ProductForm productTypes={[productType]} categories={[]} />);
+    fireEvent.click(screen.getByRole("heading", { name: /^Variantes/ }));
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Camiseta" } });
     fireEvent.click(screen.getByRole("button", { name: "Preto" }));
     fireEvent.click(screen.getByRole("button", { name: "M" }));
@@ -154,6 +155,9 @@ describe("cadastro de produto", () => {
         }}
       />,
     );
+    fireEvent.click(
+      screen.getByRole("heading", { name: /^Adicionar características e variantes/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "+ Nova opção em Cor" }));
     fireEvent.change(screen.getByLabelText("Nova opção em Cor"), {
       target: { value: "Lilás" },
@@ -179,6 +183,7 @@ describe("cadastro de produto", () => {
   it("aguarda a leitura das fotos e envia a cópia preparada", async () => {
     mocks.create.mockResolvedValue({ ok: true, id: "photo-product" });
     render(<ProductForm productTypes={[productType]} categories={[]} />);
+    fireEvent.click(screen.getByRole("heading", { name: /^Variantes/ }));
     fireEvent.change(screen.getByLabelText("Nome"), {
       target: { value: "Produto com foto" },
     });
@@ -218,6 +223,7 @@ describe("cadastro de produto", () => {
   it("salva 16 combinações com IDs UUID e nome longo sem exceder o limite de SKU", async () => {
     mocks.create.mockResolvedValue({ ok: true, id: "new-product" });
     render(<ProductForm productTypes={[productType]} categories={[]} />);
+    fireEvent.click(screen.getByRole("heading", { name: /^Variantes/ }));
     fireEvent.change(screen.getByLabelText("Nome"), {
       target: {
         value:
