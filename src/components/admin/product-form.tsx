@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { AttributeOptionInput } from "./attribute-option-input";
+import { ProductVariantFields } from "./product-variant-fields";
 import {
   ProductImagesInput,
   productGallerySubmission,
@@ -560,26 +561,13 @@ export function ProductForm({
             <Separator />
             <div className="space-y-3">
               {variants.map((variant, index) => (
-                <div
+                <ProductVariantFields
                   key={variant.attributeValueIds.join("-")}
-                  className="space-y-3 rounded-md border p-3"
+                  attributes={productType?.attributes ?? []}
+                  valueIds={variant.attributeValueIds}
+                  index={index}
                 >
-                  <div className="grid gap-3 sm:grid-cols-[1fr_120px_120px]">
-                    <div className="space-y-2">
-                      <Label className="text-xs">Combinação</Label>
-                      <Input
-                        value={variant.attributeValueIds
-                          .map(
-                            (id) =>
-                              productType?.attributes
-                                .flatMap((attribute) => attribute.values)
-                                .find((value) => value.id === id)?.value ?? id,
-                          )
-                          .join(" / ")}
-                        readOnly
-                        className="text-muted-foreground"
-                      />
-                    </div>
+                  <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
                     <div className="space-y-2">
                       <Label htmlFor={`variant-sku-${index}`} className="text-xs">
                         SKU
@@ -664,7 +652,7 @@ export function ProductForm({
                       </div>
                     </div>
                   </div>
-                </div>
+                </ProductVariantFields>
               ))}
             </div>
           </>

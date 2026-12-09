@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { AttributeOptionInput } from "./attribute-option-input";
+import { ProductVariantFields } from "./product-variant-fields";
 import { buildVariantMatrix, variantSignature } from "@/modules/products/variant";
 import { generateVariantSku } from "@/modules/products/sku";
 import {
@@ -579,7 +580,16 @@ export function ProductEditForm({
 
         <div className="space-y-3">
           {variants.map((variant, index) => (
-            <div key={variant.id} className="space-y-3 rounded-md border p-3">
+            <ProductVariantFields
+              key={variant.id}
+              attributes={attributes}
+              valueIds={
+                product.variants.find((item) => item.id === variant.id)
+                  ?.attributeValueIds ?? []
+              }
+              name={product.variants.find((item) => item.id === variant.id)?.name}
+              index={index}
+            >
               <div className="grid gap-3 sm:grid-cols-[1fr_120px_120px_auto]">
                 <div className="space-y-2">
                   <Label htmlFor={`variant-sku-${index}`} className="text-xs">
@@ -689,7 +699,7 @@ export function ProductEditForm({
                   </div>
                 </div>
               </div>
-            </div>
+            </ProductVariantFields>
           ))}
         </div>
       </section>
