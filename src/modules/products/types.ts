@@ -76,6 +76,7 @@ export interface ProductImageDTO {
   position: number;
   isPrimary: boolean;
   variantId: string | null;
+  attributeValueId: string | null;
 }
 
 export interface ProductAssignmentDTO {

@@ -1,0 +1,1233 @@
+{
+  "collection": "casual-beauty-v1",
+  "stockPerVariant": 8,
+  "disclaimer": "Catálogo de demonstração: preços, estoque e medidas de envio são exemplos para testes. Não representam disponibilidade real para venda.",
+  "brands": [
+    ["hering", "Hering"],
+    ["levis", "Levi’s"],
+    ["o-boticario", "O Boticário"],
+    ["make-b", "Make B."],
+    ["maybelline", "Maybelline"]
+  ],
+  "categories": [
+    ["feminino", "Feminino", null],
+    ["masculino", "Masculino", null],
+    ["cosmeticos", "Cosméticos", null],
+    ["blusas", "Blusas", "feminino"],
+    ["vestidos", "Vestidos", "feminino"],
+    ["calcas-femininas", "Calças", "feminino"],
+    ["casacos-femininos", "Casacos e moletons", "feminino"],
+    ["camisetas", "Camisetas", "masculino"],
+    ["polos-masculinas", "Polos", "masculino"],
+    ["bermudas-masculinas", "Bermudas", "masculino"],
+    ["calcas", "Calças", "masculino"],
+    ["perfumes", "Perfumes", "cosmeticos"],
+    ["maquiagem", "Maquiagem", "cosmeticos"]
+  ],
+  "products": [
+    {
+      "slug": "demo-hering-camiseta-slim-world",
+      "name": "Camiseta Hering Slim World feminina",
+      "brand": "hering",
+      "type": "roupas",
+      "category": "blusas",
+      "price": 69.9,
+      "description": "Camiseta básica de manga curta com modelagem slim. Uma peça versátil para combinar com jeans, saias e sobreposições.",
+      "featured": true,
+      "assignments": {
+        "genero": "feminino"
+      },
+      "options": [
+        {
+          "cor": ["branco", "Branco"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["branco", "Branco"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["branco", "Branco"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["branco", "Branco"],
+          "tamanho": ["xg", "XG"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["xg", "XG"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/hering-camiseta-slim-world-branco-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/6709955/0241-N0A00S-C1.jpg?v=639223321415030000",
+          "attribute": "cor",
+          "value": "branco",
+          "alt": "Camiseta Hering Slim World feminina — Branco, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-camiseta-slim-world-branco-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/6709962/0241-N0A00S-C2.jpg?v=639223321459000000",
+          "attribute": "cor",
+          "value": "branco",
+          "alt": "Camiseta Hering Slim World feminina — Branco, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-camiseta-slim-world-branco-3.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/6709971/0241-N0A00S-C3.jpg?v=639223321508400000",
+          "attribute": "cor",
+          "value": "branco",
+          "alt": "Camiseta Hering Slim World feminina — Branco, foto 3"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-camiseta-slim-world-preto-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/6721404/0241-N1007S-C1.jpg?v=639225984414770000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Camiseta Hering Slim World feminina — Preto, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-camiseta-slim-world-preto-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/6721410/0241-N1007S-C2.jpg?v=639225984460730000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Camiseta Hering Slim World feminina — Preto, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-camiseta-slim-world-preto-3.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/6721415/0241-N1007S-C3.jpg?v=639225984501370000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Camiseta Hering Slim World feminina — Preto, foto 3"
+        }
+      ],
+      "logistics": {
+        "weight": 0.35,
+        "width": 30,
+        "height": 6,
+        "length": 25
+      },
+      "sources": [
+        "https://www.hering.com.br/camiseta-basica-feminina-slim-world-0241n0a00s/p",
+        "https://www.hering.com.br/camiseta-basica-feminina-slim-world-0241n1007s/p"
+      ]
+    },
+    {
+      "slug": "demo-hering-camiseta-world-bordado",
+      "name": "Camiseta Hering World masculina com bordado",
+      "brand": "hering",
+      "type": "roupas",
+      "category": "camisetas",
+      "price": 79.9,
+      "description": "Camiseta casual de manga curta com pequeno bordado. Básica para acompanhar o dia a dia com jeans ou bermuda.",
+      "featured": true,
+      "assignments": {
+        "genero": "masculino"
+      },
+      "options": [
+        {
+          "cor": ["branco", "Branco"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["branco", "Branco"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["branco", "Branco"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["branco", "Branco"],
+          "tamanho": ["xg", "XG"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["xg", "XG"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/hering-camiseta-world-bordado-branco-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7312023/4FEF-1QEN-C1.jpg?v=639316580320230000",
+          "attribute": "cor",
+          "value": "branco",
+          "alt": "Camiseta Hering World masculina com bordado — Branco, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-camiseta-world-bordado-branco-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7312096/4FEF-1QEN-C2.jpg?v=639316580358770000",
+          "attribute": "cor",
+          "value": "branco",
+          "alt": "Camiseta Hering World masculina com bordado — Branco, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-camiseta-world-bordado-branco-3.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7312157/4FEF-1QEN-C3.jpg?v=639316580391800000",
+          "attribute": "cor",
+          "value": "branco",
+          "alt": "Camiseta Hering World masculina com bordado — Branco, foto 3"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-camiseta-world-bordado-preto-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7298871/4FEF-1REN-C1.jpg?v=639316563661900000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Camiseta Hering World masculina com bordado — Preto, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-camiseta-world-bordado-preto-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7298920/4FEF-1REN-C2.jpg?v=639316563701770000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Camiseta Hering World masculina com bordado — Preto, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-camiseta-world-bordado-preto-3.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7298970/4FEF-1REN-C3.jpg?v=639316563740400000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Camiseta Hering World masculina com bordado — Preto, foto 3"
+        }
+      ],
+      "logistics": {
+        "weight": 0.35,
+        "width": 30,
+        "height": 6,
+        "length": 25
+      },
+      "sources": [
+        "https://www.hering.com.br/camiseta-basica-masculina-world-com-bordado-4fef1qen/p",
+        "https://www.hering.com.br/camiseta-basica-masculina-world-com-bordado-4fef1ren/p"
+      ]
+    },
+    {
+      "slug": "demo-hering-regata-world",
+      "name": "Regata Hering World masculina",
+      "brand": "hering",
+      "type": "roupas",
+      "category": "camisetas",
+      "price": 59.9,
+      "description": "Regata básica de corte casual, ideal para compor looks leves nos dias quentes.",
+      "featured": false,
+      "assignments": {
+        "genero": "masculino"
+      },
+      "options": [
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["xg", "XG"]
+        },
+        {
+          "cor": ["branco", "Branco"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["branco", "Branco"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["branco", "Branco"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["branco", "Branco"],
+          "tamanho": ["xg", "XG"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/hering-regata-world-preto-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7388301/0111-N1007S-C1.jpg?v=639317683292230000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Regata Hering World masculina — Preto, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-regata-world-preto-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7388380/0111-N1007S-C2.jpg?v=639317683327100000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Regata Hering World masculina — Preto, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-regata-world-preto-3.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7388451/0111-N1007S-C3.jpg?v=639317683359230000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Regata Hering World masculina — Preto, foto 3"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-regata-world-branco-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7406826/0111-N0A00S-C1.jpg?v=639317712958870000",
+          "attribute": "cor",
+          "value": "branco",
+          "alt": "Regata Hering World masculina — Branco, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-regata-world-branco-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7406912/0111-N0A00S-C2.jpg?v=639317712990070000",
+          "attribute": "cor",
+          "value": "branco",
+          "alt": "Regata Hering World masculina — Branco, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-regata-world-branco-3.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7407000/0111-N0A00S-C3.jpg?v=639317713020570000",
+          "attribute": "cor",
+          "value": "branco",
+          "alt": "Regata Hering World masculina — Branco, foto 3"
+        }
+      ],
+      "logistics": {
+        "weight": 0.35,
+        "width": 30,
+        "height": 6,
+        "length": 25
+      },
+      "sources": [
+        "https://www.hering.com.br/regata-basica-masculina-world-0111n1007s/p",
+        "https://www.hering.com.br/regata-basica-masculina-world-0111n0a00s/p"
+      ]
+    },
+    {
+      "slug": "demo-hering-polo-trico",
+      "name": "Polo Hering masculina em tricô texturizado",
+      "brand": "hering",
+      "type": "roupas",
+      "category": "polos-masculinas",
+      "price": 179.9,
+      "description": "Polo de manga curta em tricô texturizado. Uma opção casual para combinar com calça ou bermuda.",
+      "featured": true,
+      "assignments": {
+        "genero": "masculino"
+      },
+      "options": [
+        {
+          "cor": ["azul", "Azul"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["azul", "Azul"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["azul", "Azul"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["azul", "Azul"],
+          "tamanho": ["xg", "XG"]
+        },
+        {
+          "cor": ["bege", "Bege"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["bege", "Bege"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["bege", "Bege"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["bege", "Bege"],
+          "tamanho": ["xg", "XG"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/hering-polo-trico-azul-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7414716/LZ7F-AX7SI-C1.jpg?v=639317716005770000",
+          "attribute": "cor",
+          "value": "azul",
+          "alt": "Polo Hering masculina em tricô texturizado — Azul, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-polo-trico-azul-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7414818/LZ7F-AX7SI-C2.jpg?v=639317716039070000",
+          "attribute": "cor",
+          "value": "azul",
+          "alt": "Polo Hering masculina em tricô texturizado — Azul, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-polo-trico-azul-3.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7414903/LZ7F-AX7SI-C3.jpg?v=639317716069070000",
+          "attribute": "cor",
+          "value": "azul",
+          "alt": "Polo Hering masculina em tricô texturizado — Azul, foto 3"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-polo-trico-bege-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7409797/LZ7F-Y17SI-C1.jpg?v=639317714122070000",
+          "attribute": "cor",
+          "value": "bege",
+          "alt": "Polo Hering masculina em tricô texturizado — Bege, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-polo-trico-bege-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7409872/LZ7F-Y17SI-C2.jpg?v=639317714154970000",
+          "attribute": "cor",
+          "value": "bege",
+          "alt": "Polo Hering masculina em tricô texturizado — Bege, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-polo-trico-bege-3.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7409950/LZ7F-Y17SI-C3.jpg?v=639317714197230000",
+          "attribute": "cor",
+          "value": "bege",
+          "alt": "Polo Hering masculina em tricô texturizado — Bege, foto 3"
+        }
+      ],
+      "logistics": {
+        "weight": 0.35,
+        "width": 30,
+        "height": 6,
+        "length": 25
+      },
+      "sources": [
+        "https://www.hering.com.br/polo-masculina-em-trico-texturizado-lz7fax7si/p",
+        "https://www.hering.com.br/polo-masculina-em-trico-texturizado-lz7fy17si/p"
+      ]
+    },
+    {
+      "slug": "demo-hering-blusao-moletom",
+      "name": "Blusão Hering feminino em moletom",
+      "brand": "hering",
+      "type": "roupas",
+      "category": "casacos-femininos",
+      "price": 159.9,
+      "description": "Blusão em moletom para composições descontraídas. Combine com jeans ou com uma calça confortável.",
+      "featured": false,
+      "assignments": {
+        "genero": "feminino"
+      },
+      "options": [
+        {
+          "cor": ["verde", "Verde"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["verde", "Verde"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["verde", "Verde"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["verde", "Verde"],
+          "tamanho": ["xg", "XG"]
+        },
+        {
+          "cor": ["azul", "Azul"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["azul", "Azul"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["azul", "Azul"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["azul", "Azul"],
+          "tamanho": ["xg", "XG"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/hering-blusao-moletom-verde-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7281823/KH6N-1BSN-C1.jpg?v=639316530166330000",
+          "attribute": "cor",
+          "value": "verde",
+          "alt": "Blusão Hering feminino em moletom — Verde, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-blusao-moletom-verde-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7281826/KH6N-1BSN-C2.jpg?v=639316530199100000",
+          "attribute": "cor",
+          "value": "verde",
+          "alt": "Blusão Hering feminino em moletom — Verde, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-blusao-moletom-azul-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7287825/KH6N-1ASN-C1.jpg?v=639316552149600000",
+          "attribute": "cor",
+          "value": "azul",
+          "alt": "Blusão Hering feminino em moletom — Azul, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-blusao-moletom-azul-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7287836/KH6N-1ASN-C2.jpg?v=639316552183270000",
+          "attribute": "cor",
+          "value": "azul",
+          "alt": "Blusão Hering feminino em moletom — Azul, foto 2"
+        }
+      ],
+      "logistics": {
+        "weight": 0.35,
+        "width": 30,
+        "height": 6,
+        "length": 25
+      },
+      "sources": [
+        "https://www.hering.com.br/blusao-feminino-em-moletom-kh6n1bsn/p",
+        "https://www.hering.com.br/blusao-feminino-em-moletom-kh6n1asn/p"
+      ]
+    },
+    {
+      "slug": "demo-hering-bermuda-moletom",
+      "name": "Bermuda Hering masculina reta em moletom",
+      "brand": "hering",
+      "type": "roupas",
+      "category": "bermudas-masculinas",
+      "price": 119.9,
+      "description": "Bermuda de modelagem reta em moletom, para acompanhar os momentos de lazer e os looks casuais.",
+      "featured": false,
+      "assignments": {
+        "genero": "masculino"
+      },
+      "options": [
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["xg", "XG"]
+        },
+        {
+          "cor": ["bege", "Bege"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["bege", "Bege"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["bege", "Bege"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["bege", "Bege"],
+          "tamanho": ["xg", "XG"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/hering-bermuda-moletom-preto-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/6673930/4G2Y-N10EN-C1.jpg?v=639216482336700000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Bermuda Hering masculina reta em moletom — Preto, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-bermuda-moletom-preto-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/6673938/4G2Y-N10EN-C2.jpg?v=639216482381130000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Bermuda Hering masculina reta em moletom — Preto, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-bermuda-moletom-preto-3.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/6673946/4G2Y-N10EN-C3.jpg?v=639216482422800000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Bermuda Hering masculina reta em moletom — Preto, foto 3"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-bermuda-moletom-bege-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/6673968/4G2Y-HMJEN-C1.jpg?v=639216482535200000",
+          "attribute": "cor",
+          "value": "bege",
+          "alt": "Bermuda Hering masculina reta em moletom — Bege, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-bermuda-moletom-bege-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/6673976/4G2Y-HMJEN-C2.jpg?v=639216482576770000",
+          "attribute": "cor",
+          "value": "bege",
+          "alt": "Bermuda Hering masculina reta em moletom — Bege, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-bermuda-moletom-bege-3.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/6673984/4G2Y-HMJEN-C3.jpg?v=639216482614200000",
+          "attribute": "cor",
+          "value": "bege",
+          "alt": "Bermuda Hering masculina reta em moletom — Bege, foto 3"
+        }
+      ],
+      "logistics": {
+        "weight": 0.35,
+        "width": 30,
+        "height": 6,
+        "length": 25
+      },
+      "sources": [
+        "https://www.hering.com.br/bermuda-masculina-reta-em-moletom-4g2yn10en/p",
+        "https://www.hering.com.br/bermuda-masculina-reta-em-moletom-4g2yhmjen/p"
+      ]
+    },
+    {
+      "slug": "demo-hering-vestido-curto",
+      "name": "Vestido Hering curto alfaiatado",
+      "brand": "hering",
+      "type": "roupas",
+      "category": "vestidos",
+      "price": 229.9,
+      "description": "Vestido curto com acabamento de alfaiataria. Uma peça prática para usar sozinha ou com uma terceira peça.",
+      "featured": true,
+      "assignments": {
+        "genero": "feminino"
+      },
+      "options": [
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["xg", "XG"]
+        },
+        {
+          "cor": ["vermelho", "Vermelho"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["vermelho", "Vermelho"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["vermelho", "Vermelho"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["vermelho", "Vermelho"],
+          "tamanho": ["xg", "XG"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/hering-vestido-curto-preto-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7288555/K6UW-N10SI-C1.jpg?v=639316557561330000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Vestido Hering curto alfaiatado — Preto, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-vestido-curto-preto-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7288619/K6UW-N10SI-C2.jpg?v=639316557595830000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Vestido Hering curto alfaiatado — Preto, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-vestido-curto-preto-3.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7288694/K6UW-N10SI-C3.jpg?v=639316557631870000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Vestido Hering curto alfaiatado — Preto, foto 3"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-vestido-curto-vermelho-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7033629/K6UW-14DSI-C1.jpg?v=639301766363400000",
+          "attribute": "cor",
+          "value": "vermelho",
+          "alt": "Vestido Hering curto alfaiatado — Vermelho, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-vestido-curto-vermelho-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7033651/K6UW-14DSI-C2.jpg?v=639301766406630000",
+          "attribute": "cor",
+          "value": "vermelho",
+          "alt": "Vestido Hering curto alfaiatado — Vermelho, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-vestido-curto-vermelho-3.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/7033670/K6UW-14DSI-C3.jpg?v=639301766441770000",
+          "attribute": "cor",
+          "value": "vermelho",
+          "alt": "Vestido Hering curto alfaiatado — Vermelho, foto 3"
+        }
+      ],
+      "logistics": {
+        "weight": 0.35,
+        "width": 30,
+        "height": 6,
+        "length": 25
+      },
+      "sources": [
+        "https://www.hering.com.br/vestido-curto-alfaiatado-k6uwn10si/p",
+        "https://www.hering.com.br/vestido-curto-alfaiatado-k6uw14dsi/p"
+      ]
+    },
+    {
+      "slug": "demo-hering-jaqueta-moletom",
+      "name": "Jaqueta Hering feminina em moletom",
+      "brand": "hering",
+      "type": "roupas",
+      "category": "casacos-femininos",
+      "price": 199.9,
+      "description": "Jaqueta feminina em moletom para sobrepor camisetas e regatas nos dias mais frescos.",
+      "featured": false,
+      "assignments": {
+        "genero": "feminino"
+      },
+      "options": [
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["p", "P"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["m", "M"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["g", "G"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["xg", "XG"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/hering-jaqueta-moletom-preto-1.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/5930241/K6P7-N10SI-C1.jpg?v=639065934921530000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Jaqueta Hering feminina em moletom — Preto, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-jaqueta-moletom-preto-2.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/5930255/K6P7-N10SI-C2.jpg?v=639065934956530000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Jaqueta Hering feminina em moletom — Preto, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/hering-jaqueta-moletom-preto-3.jpg",
+          "source": "https://hering.vteximg.com.br/arquivos/ids/5930267/K6P7-N10SI-C3.jpg?v=639065934989670000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Jaqueta Hering feminina em moletom — Preto, foto 3"
+        }
+      ],
+      "logistics": {
+        "weight": 0.8,
+        "width": 30,
+        "height": 6,
+        "length": 25
+      },
+      "sources": ["https://www.hering.com.br/jaqueta-feminina-em-moletom-k6p7n10si/p"]
+    },
+    {
+      "slug": "demo-levis-501-crop",
+      "name": "Calça jeans Levi’s 501 Crop feminina",
+      "brand": "levis",
+      "type": "roupas",
+      "category": "calcas-femininas",
+      "price": 499.9,
+      "description": "Jeans da linha 501 Crop, com comprimento mais curto. Escolha a lavagem e o tamanho brasileiro para montar o seu look casual.",
+      "featured": true,
+      "assignments": {
+        "genero": "feminino"
+      },
+      "options": [
+        {
+          "cor": ["azul", "Azul"],
+          "tamanho": ["36", "36"]
+        },
+        {
+          "cor": ["azul", "Azul"],
+          "tamanho": ["38", "38"]
+        },
+        {
+          "cor": ["azul", "Azul"],
+          "tamanho": ["40", "40"]
+        },
+        {
+          "cor": ["azul", "Azul"],
+          "tamanho": ["42", "42"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["36", "36"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["38", "38"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["40", "40"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["42", "42"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/levis-501-crop-azul-1.jpg",
+          "source": "https://lojalevis.vteximg.com.br/arquivos/ids/767226/362000179_1.jpg.jpg?v=639305307020870000",
+          "attribute": "cor",
+          "value": "azul",
+          "alt": "Calça jeans Levi’s 501 Crop feminina — Azul, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/levis-501-crop-azul-2.jpg",
+          "source": "https://lojalevis.vteximg.com.br/arquivos/ids/767227/362000179_2.jpg.jpg?v=639305307025370000",
+          "attribute": "cor",
+          "value": "azul",
+          "alt": "Calça jeans Levi’s 501 Crop feminina — Azul, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/levis-501-crop-azul-3.jpg",
+          "source": "https://lojalevis.vteximg.com.br/arquivos/ids/767228/362000179_3.jpg.jpg?v=639305307030200000",
+          "attribute": "cor",
+          "value": "azul",
+          "alt": "Calça jeans Levi’s 501 Crop feminina — Azul, foto 3"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/levis-501-crop-preto-1.jpg",
+          "source": "https://lojalevis.vteximg.com.br/arquivos/ids/750118/calca_jeans_levis_501crop_362000085_000-01.jpg.jpg?v=639227389086330000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Calça jeans Levi’s 501 Crop feminina — Preto, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/levis-501-crop-preto-2.jpg",
+          "source": "https://lojalevis.vteximg.com.br/arquivos/ids/750119/calca_jeans_levis_501crop_362000085_000-02.jpg.jpg?v=639227396052930000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Calça jeans Levi’s 501 Crop feminina — Preto, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/levis-501-crop-preto-3.jpg",
+          "source": "https://lojalevis.vteximg.com.br/arquivos/ids/750120/calca_jeans_levis_501crop_362000085_000-03.jpg.jpg?v=639227396053230000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Calça jeans Levi’s 501 Crop feminina — Preto, foto 3"
+        }
+      ],
+      "logistics": {
+        "weight": 0.35,
+        "width": 30,
+        "height": 6,
+        "length": 25
+      },
+      "sources": [
+        "https://www.levi.com.br/calca-jeans-levis-501-crop-3620001790179/p",
+        "https://www.levi.com.br/calca-jeans-levis-501crop-362000085/p"
+      ]
+    },
+    {
+      "slug": "demo-levis-501-original",
+      "name": "Calça jeans Levi’s 501 Original masculina preta",
+      "brand": "levis",
+      "type": "roupas",
+      "category": "calcas",
+      "price": 499.9,
+      "description": "Jeans preto da linha 501 Original. Uma peça clássica para combinar com camisetas, polos e jaquetas.",
+      "featured": false,
+      "assignments": {
+        "genero": "masculino"
+      },
+      "options": [
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["36", "36"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["38", "38"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["40", "40"]
+        },
+        {
+          "cor": ["preto", "Preto"],
+          "tamanho": ["42", "42"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/levis-501-original-preto-1.jpg",
+          "source": "https://lojalevis.vteximg.com.br/arquivos/ids/736954/005013716_1.jpg.jpg?v=639136061876530000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Calça jeans Levi’s 501 Original masculina preta — Preto, foto 1"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/levis-501-original-preto-2.jpg",
+          "source": "https://lojalevis.vteximg.com.br/arquivos/ids/736955/005013716_2.jpg.jpg?v=639136061882170000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Calça jeans Levi’s 501 Original masculina preta — Preto, foto 2"
+        },
+        {
+          "url": "/catalog/casual-beauty-v1/levis-501-original-preto-3.jpg",
+          "source": "https://lojalevis.vteximg.com.br/arquivos/ids/736956/005013716_3.jpg.jpg?v=639136061888130000",
+          "attribute": "cor",
+          "value": "preto",
+          "alt": "Calça jeans Levi’s 501 Original masculina preta — Preto, foto 3"
+        }
+      ],
+      "logistics": {
+        "weight": 0.35,
+        "width": 30,
+        "height": 6,
+        "length": 25
+      },
+      "sources": [
+        "https://www.levi.com.br/calca-jeans-levis-501-original-preta-005013716/p"
+      ]
+    },
+    {
+      "slug": "demo-lily-75ml",
+      "name": "Lily Eau de Parfum 75 ml",
+      "brand": "o-boticario",
+      "type": "perfumes",
+      "category": "perfumes",
+      "price": 329.9,
+      "description": "Fragrância da linha Lily em versão Eau de Parfum. Frasco de 75 ml para completar a rotina de perfumaria.",
+      "featured": true,
+      "assignments": {},
+      "options": [
+        {
+          "volume": ["75ml", "75 ml"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/lily-75ml.jpg",
+          "source": "https://cdn.gbmedia.com.br/images/w_900,f_jpg,fl_progressive,q_auto:eco/v1/imagens/products/B77524/Lily-Eau-de-Parfum-75ml-B77524_.jpg",
+          "alt": "Lily Eau de Parfum 75 ml"
+        }
+      ],
+      "sources": ["https://www.boticario.com.br/produto/lily-eau-de-parfum-75ml/"],
+      "logistics": {
+        "weight": 0.5,
+        "width": 12,
+        "height": 18,
+        "length": 12
+      }
+    },
+    {
+      "slug": "demo-malbec-100ml",
+      "name": "Malbec Desodorante Colônia 100 ml",
+      "brand": "o-boticario",
+      "type": "perfumes",
+      "category": "perfumes",
+      "price": 199.9,
+      "description": "Fragrância da linha Malbec em desodorante colônia. Apresentação de 100 ml para quem procura uma opção marcante.",
+      "featured": true,
+      "assignments": {},
+      "options": [
+        {
+          "volume": ["100ml", "100 ml"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/malbec-100ml.jpg",
+          "source": "https://res.cloudinary.com/beleza-na-web/image/upload/w_900,f_jpg,fl_progressive,q_auto:eco/v1/imagens/product/B90513/4fddf123-6161-4721-901b-a7c791c749bc-bt-11-24-malbec-des-col-regular-rpck-2024-100ml-84387-0001-preview.jpg",
+          "alt": "Malbec Desodorante Colônia 100 ml"
+        }
+      ],
+      "sources": [
+        "https://www.boticario.com.br/produto/malbec-desodorante-colonia-100ml-v7"
+      ],
+      "logistics": {
+        "weight": 0.5,
+        "width": 12,
+        "height": 18,
+        "length": 12
+      }
+    },
+    {
+      "slug": "demo-floratta-red-75ml",
+      "name": "Floratta Red Desodorante Colônia 75 ml",
+      "brand": "o-boticario",
+      "type": "perfumes",
+      "category": "perfumes",
+      "price": 159.9,
+      "description": "Desodorante colônia da linha Floratta Red. Frasco de 75 ml para usar no dia a dia ou presentear.",
+      "featured": false,
+      "assignments": {},
+      "options": [
+        {
+          "volume": ["75ml", "75 ml"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/floratta-red-75ml.jpg",
+          "source": "https://cdn.gbmedia.com.br/images/w_900,f_jpg,fl_progressive,q_auto:eco/v1/imagens/product/B48303/857d5dd4-34f9-42fb-89d8-eb100de3d612-bt-48303-floratta-red-1.jpg",
+          "alt": "Floratta Red Desodorante Colônia 75 ml"
+        }
+      ],
+      "sources": [
+        "https://www.boticario.com.br/produto/floratta-red-desodorante-colonia-75ml-v2"
+      ],
+      "logistics": {
+        "weight": 0.5,
+        "width": 12,
+        "height": 18,
+        "length": 12
+      }
+    },
+    {
+      "slug": "demo-egeo-dolce-90ml",
+      "name": "Egeo Dolce Desodorante Colônia 90 ml",
+      "brand": "o-boticario",
+      "type": "perfumes",
+      "category": "perfumes",
+      "price": 164.9,
+      "description": "Fragrância adocicada da linha Egeo Dolce, em frasco de 90 ml. Uma opção para quem gosta de perfumes doces.",
+      "featured": true,
+      "assignments": {},
+      "options": [
+        {
+          "volume": ["90ml", "90 ml"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/egeo-dolce-90ml.jpg",
+          "source": "https://cdn.gbmedia.com.br/images/w_900,f_jpg,fl_progressive,q_auto:eco/v1/imagens/products/B82688/Egeo-Des-Col-Dolce-C-Car-90Ml-B82688_.jpg",
+          "alt": "Egeo Dolce Desodorante Colônia 90 ml"
+        }
+      ],
+      "sources": [
+        "https://www.boticario.com.br/produto/egeo-dolce-desodorante-colonia-90ml-v2"
+      ],
+      "logistics": {
+        "weight": 0.5,
+        "width": 12,
+        "height": 18,
+        "length": 12
+      }
+    },
+    {
+      "slug": "demo-make-b-red-cherry",
+      "name": "Batom Make B. Cereja Rouge Red Cherry 3,6 g",
+      "brand": "make-b",
+      "type": "maquiagem",
+      "category": "maquiagem",
+      "price": 69.9,
+      "description": "Batom cremoso na cor Red Cherry. Um toque de vermelho para compor a maquiagem.",
+      "featured": true,
+      "assignments": {},
+      "options": [
+        {
+          "tonalidade": ["red-cherry", "Red Cherry"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/make-b-red-cherry.jpg",
+          "source": "https://cdn.gbmedia.com.br/images/w_900,f_jpg,fl_progressive,q_auto:eco/v1/imagens/product/B58234/a19bba96-e91f-47fc-acb8-94558f6878c6-bot-58234-make-b-cereja-rouge-batom-vermelho-red-cherry-frontal-01.jpg",
+          "alt": "Batom Make B. Cereja Rouge Red Cherry 3,6 g"
+        }
+      ],
+      "sources": [
+        "https://www.boticario.com.br/produto/batom-vermelho-red-cherry-cremoso-make-b-cereja-rouge-36g"
+      ],
+      "logistics": {
+        "weight": 0.15,
+        "width": 12,
+        "height": 6,
+        "length": 18
+      }
+    },
+    {
+      "slug": "demo-make-b-scandal-full",
+      "name": "Máscara de cílios Make B. Scandal Full 10 g",
+      "brand": "make-b",
+      "type": "maquiagem",
+      "category": "maquiagem",
+      "price": 99.9,
+      "description": "Máscara de cílios da linha Scandal Full para finalizar a maquiagem dos olhos.",
+      "featured": false,
+      "assignments": {},
+      "options": [
+        {
+          "tonalidade": ["preto", "Preto"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/make-b-scandal-full.jpg",
+          "source": "https://cdn.gbmedia.com.br/images/w_900,f_jpg,fl_progressive,q_auto:eco/v1/imagens/product/B96419/6a58cc21-f04a-4edc-b75b-ae751990deec-bt-12-26-make-b-mascara-de-cilios-scandal-full-10g-96419-1.jpg",
+          "alt": "Máscara de cílios Make B. Scandal Full 10 g"
+        }
+      ],
+      "sources": [
+        "https://www.boticario.com.br/produto/mascara-de-cilios-make-b-scandal-full-10g/"
+      ],
+      "logistics": {
+        "weight": 0.15,
+        "width": 12,
+        "height": 6,
+        "length": 18
+      }
+    },
+    {
+      "slug": "demo-maybelline-sky-high",
+      "name": "Máscara de cílios Maybelline Lash Sensational Sky High",
+      "brand": "maybelline",
+      "type": "maquiagem",
+      "category": "maquiagem",
+      "price": 89.9,
+      "description": "Máscara de cílios preta da linha Lash Sensational Sky High. Versão lavável para completar a maquiagem dos olhos.",
+      "featured": true,
+      "assignments": {},
+      "options": [
+        {
+          "tonalidade": ["preto", "Preto"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/maybelline-sky-high.jpg",
+          "source": "https://www.maybelline.com.br/-/media/project/loreal/brand-sites/mny/americas/br/produtos/2024/olhos/mascaras-de-cilios/mascara-de-cilios-lavavel/mascara-de-cilios-sky-high/imagem-mascara-de-cilios-sky-high.jpg",
+          "alt": "Máscara de cílios Maybelline Lash Sensational Sky High"
+        }
+      ],
+      "sources": [
+        "https://www.maybelline.com.br/todos-os-produtos/maquiagem-para-os-olhos/mascara-de-cilios/mascara-de-cilios-sky-high"
+      ],
+      "logistics": {
+        "weight": 0.15,
+        "width": 12,
+        "height": 6,
+        "length": 18
+      }
+    },
+    {
+      "slug": "demo-maybelline-age-rewind-light",
+      "name": "Corretivo Maybelline Instant Age Rewind Light",
+      "brand": "maybelline",
+      "type": "maquiagem",
+      "category": "maquiagem",
+      "price": 79.9,
+      "description": "Corretivo com aplicador em esponja da linha Instant Age Rewind, na tonalidade Light.",
+      "featured": false,
+      "assignments": {},
+      "options": [
+        {
+          "tonalidade": ["light", "Light"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/maybelline-age-rewind-light.jpg",
+          "source": "https://www.maybelline.com.br/-/media/project/loreal/brand-sites/mny/americas/br/produtos/2024/rosto/corretivo/instagen-age-rewind/light/imagem-corretivo-eraser-light-01.jpg",
+          "alt": "Corretivo Maybelline Instant Age Rewind Light"
+        }
+      ],
+      "sources": [
+        "https://www.maybelline.com.br/todos-os-produtos/maquiagem-para-o-rosto/corretivo/corretivo-instant-age-rewind-com-tratamento-para-disfarce-de-olheiras"
+      ],
+      "logistics": {
+        "weight": 0.15,
+        "width": 12,
+        "height": 6,
+        "length": 18
+      }
+    },
+    {
+      "slug": "demo-maybelline-sunkisser",
+      "name": "Blush líquido Maybelline Sunkisser Electric Bronze",
+      "brand": "maybelline",
+      "type": "maquiagem",
+      "category": "maquiagem",
+      "price": 79.9,
+      "description": "Blush líquido da linha Sunkisser na tonalidade Electric Bronze, para adicionar cor à maquiagem do rosto.",
+      "featured": true,
+      "assignments": {},
+      "options": [
+        {
+          "tonalidade": ["electric-bronze", "Electric Bronze"]
+        }
+      ],
+      "images": [
+        {
+          "url": "/catalog/casual-beauty-v1/maybelline-sunkisser.png",
+          "source": "https://www.maybelline.com.br/-/media/project/loreal/brand-sites/mny/americas/br/produtos/2025/rosto/blush-e-bronzer/blush-liquido-sunkisser/blush-liquido-electric-bronze-pack.png",
+          "alt": "Blush líquido Maybelline Sunkisser Electric Bronze"
+        }
+      ],
+      "sources": [
+        "https://www.maybelline.com.br/todos-os-produtos/maquiagem-para-o-rosto/blush/blush-liquido-sunkisser"
+      ],
+      "logistics": {
+        "weight": 0.15,
+        "width": 12,
+        "height": 6,
+        "length": 18
+      }
+    }
+  ]
+}

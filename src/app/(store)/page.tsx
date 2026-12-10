@@ -77,7 +77,7 @@ export default async function HomePage() {
               fill
               sizes="(max-width: 768px) 100vw, 50vw"
               loading="eager"
-              className="object-cover transition-transform duration-700 motion-safe:group-hover:scale-[1.025]"
+              className="object-contain"
             />
             <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-t from-black/70 to-transparent px-6 pt-20 pb-6 text-white sm:px-10">
               <span>
@@ -126,7 +126,7 @@ export default async function HomePage() {
                       alt={`Explore ${category.name}`}
                       fill
                       sizes="(max-width: 768px) 50vw, 25vw"
-                      className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.035]"
+                      className="object-contain"
                     />
                   ) : (
                     <span className="text-muted-foreground flex h-full items-center justify-center p-4 text-center font-serif text-xl">

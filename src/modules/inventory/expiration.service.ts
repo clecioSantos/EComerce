@@ -37,6 +37,12 @@ export async function expireOverdueReservations(
 
   for (const reservation of candidates) {
     const released = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id=${reservation.orderId} FOR UPDATE`;
+      const current = await tx.order.findUniqueOrThrow({
+        where: { id: reservation.orderId },
+      });
+      if (current.status !== "PENDING" || current.paymentStatus === "PAID") return false;
+      await tx.$queryRaw`SELECT "variantId" FROM inventory WHERE "variantId"=${reservation.variantId} FOR UPDATE`;
       const claimed = await markReservationExpired(tx, reservation.id, now);
       if (!claimed) return false;
 
@@ -57,36 +63,25 @@ export async function expireOverdueReservations(
 
   let expiredOrders = 0;
   for (const orderId of touchedOrders) {
-    const stillActive = await prisma.stockReservation.count({
-      where: { orderId, status: "ACTIVE" },
-    });
-    if (stillActive > 0) continue;
-
-    const order = await prisma.order.findUnique({ where: { id: orderId } });
-    if (!order || order.status !== "PENDING") continue;
-
-    if (validateOrderTransition(order.status, "EXPIRED").valid) {
-      if (Number(order.giftCardDiscount) > 0) {
-        const didExpire = await prisma.$transaction(async (tx) => {
-          const expired = await tx.order.updateMany({
-            where: { id: orderId, status: "PENDING" },
-            data: { status: "EXPIRED" },
-          });
-          if (expired.count) await releaseGiftCard(tx, orderId);
-          return expired.count > 0;
-        });
-        if (didExpire) expiredOrders += 1;
-        continue;
-      }
-      await prisma.order.update({
-        where: { id: orderId },
+    const expired = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id=${orderId} FOR UPDATE`;
+      const order = await tx.order.findUnique({ where: { id: orderId } });
+      if (!order || order.status !== "PENDING" || order.paymentStatus === "PAID")
+        return false;
+      if (await tx.stockReservation.count({ where: { orderId, status: "ACTIVE" } }))
+        return false;
+      if (!validateOrderTransition(order.status, "EXPIRED").valid) return false;
+      await tx.order.update({ where: { id: orderId }, data: { status: "EXPIRED" } });
+      await tx.assistedSale.updateMany({
+        where: { convertedOrderId: orderId, status: "CONVERTED" },
         data: { status: "EXPIRED" },
       });
-      logEvent("ORDER_EXPIRED", {
-        requestId: await getRequestId(),
-        orderId,
-      });
-      expiredOrders += 1;
+      if (Number(order.giftCardDiscount) > 0) await releaseGiftCard(tx, orderId);
+      return true;
+    });
+    if (expired) {
+      expiredOrders++;
+      logEvent("ORDER_EXPIRED", { requestId: await getRequestId(), orderId });
     }
   }
 

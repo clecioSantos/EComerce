@@ -25,13 +25,24 @@ export async function getCustomerByEmail(email: string) {
 }
 
 export async function listCustomers(
-  filters: { query?: string; eligibility?: string } = {},
+  filters: {
+    query?: string;
+    eligibility?: string;
+    includeAdmins?: boolean;
+    role?: string;
+  } = {},
 ) {
   const query = filters.query?.trim().slice(0, 120);
   const eligibility = filters.eligibility;
   return prisma.user.findMany({
     where: {
-      role: "CUSTOMER",
+      role: filters.includeAdmins
+        ? filters.role === "ADMIN"
+          ? "ADMIN"
+          : filters.role === "CUSTOMER"
+            ? "CUSTOMER"
+            : undefined
+        : "CUSTOMER",
       AND: [
         ...(query
           ? [
@@ -72,6 +83,7 @@ export async function listCustomers(
       phone: true,
       createdAt: true,
       _count: { select: { orders: true } },
+      role: true,
       conditionalProfiles: {
         where: { storeId: "legacy-store" },
         select: { eligibility: true, maxOpenAmount: true, maxOpenUnits: true },

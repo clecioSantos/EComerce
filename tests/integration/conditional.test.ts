@@ -8,8 +8,10 @@ vi.mock("@/modules/conditional/rules", async (original) => ({
 }));
 vi.mock("@/modules/shipping/quote.service", async () => {
   const m = await import("@/modules/shipping/mappers");
+  const { buildResolvedShippingItems } = await import("@/modules/shipping/logistics.service");
   return {
     ...m,
+    buildResolvedShippingItems,
     quoteShippingForItems: async () => [
       { id: "pickup-store", provider: "pickup", label: "Retirada de teste", price: 0 },
     ],
@@ -82,6 +84,7 @@ async function fixtureCase(quantity = 5, customLimits = {}) {
   await c.saveProfile(admin, {
     ...limits,
     ...customLimits,
+    useStoreLimits: Object.keys(customLimits).length === 0,
     userId: user.id,
     eligibility: "ELIGIBLE",
     eligibleUntil: null,

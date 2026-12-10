@@ -59,11 +59,12 @@ describe("limites de condicional", () => {
         { unitPrice: 0.2, quantity: 1 },
       ]),
     ).toBe(0.3));
-  it("exige limites positivos para habilitar o cadastro", () =>
+  it("exige limites próprios positivos para habilitar o cadastro", () =>
     expect(
       profileSchema.safeParse({
         ...caps,
         maxOpenUnits: 0,
+        useStoreLimits: false,
         userId: "a",
         eligibility: "ELIGIBLE",
         eligibleUntil: null,

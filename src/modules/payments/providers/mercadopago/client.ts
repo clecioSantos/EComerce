@@ -1,4 +1,5 @@
 import { MercadoPagoError } from "./errors";
+import type { GatewayInstallments } from "../../installments";
 import type {
   MercadoPagoCard,
   MercadoPagoCustomer,
@@ -110,6 +111,15 @@ export class MercadoPagoClient {
     return this.request<MercadoPagoPayment>(
       `/v1/payments/${encodeURIComponent(providerPaymentId)}`,
     );
+  }
+
+  getInstallments(amount: number, bin: string) {
+    const params = new URLSearchParams({ amount: amount.toFixed(2), bin, locale: "pt-BR" });
+    return this.request<GatewayInstallments[]>(`/v1/payment_methods/installments?${params}`);
+  }
+
+  getCardToken(token: string) {
+    return this.request<{ first_six_digits?: string; card_id?: string; customer_id?: string }>(`/v1/card_tokens/${encodeURIComponent(token)}`);
   }
 
   refund(providerPaymentId: string, amount?: number, idempotencyKey?: string) {

@@ -2,6 +2,9 @@ import "server-only";
 
 import { prisma } from "@/lib/db/prisma";
 import { logger } from "@/lib/logger";
+import { getEnv } from "@/lib/env";
+import { normalizePayerEmail } from "@/modules/payments/providers/mercadopago/mapper";
+import { validateCardInstallments } from "@/modules/payments/installments.service";
 import type { CartDTO } from "@/modules/cart/types";
 import { getActiveCart, mapCart } from "@/modules/cart/cart.service";
 import {
@@ -30,7 +33,7 @@ import {
 } from "@/modules/promotions/promotion.service";
 import {
   quoteShippingForItems,
-  buildShippingItems,
+  buildResolvedShippingItems,
 } from "@/modules/shipping/quote.service";
 import { friendlyShippingMessage } from "@/modules/shipping/errors";
 import type { ShippingItem, ShippingOption } from "@/modules/shipping/types";
@@ -40,6 +43,8 @@ import { checkoutGiftCard } from "@/modules/gift-cards/redemption.service";
 import { giftCardDeduction } from "@/modules/gift-cards/rules";
 
 export interface CheckoutContext {
+  assistedSaleId: string | null;
+  assistedOrderId: string | null;
   cartId: string;
   cart: CartDTO;
   lines: PricingLineInput[];
@@ -54,7 +59,7 @@ async function loadContext(userId?: string | null): Promise<CheckoutContext | nu
   // O include do carrinho já traz o produto (basePrice/categoryId) e a variante
   // (dados logísticos), evitando queries extras.
   const cart = mapCart(rawCart);
-  const shippingItems = buildShippingItems(rawCart.items);
+  const shippingItems = await buildResolvedShippingItems(rawCart.items);
 
   const lines: PricingLineInput[] = rawCart.items.map((item) => {
     const unitPrice =
@@ -72,7 +77,18 @@ async function loadContext(userId?: string | null): Promise<CheckoutContext | nu
 
   const promotions = await getActivePromotionRules();
 
-  return { cartId: rawCart.id, cart, lines, shippingItems, promotions };
+  return {
+    cartId: rawCart.id,
+    cart,
+    lines,
+    shippingItems,
+    promotions,
+    assistedSaleId: rawCart.assistedSale?.id ?? null,
+    assistedOrderId:
+      rawCart.assistedSale?.status === "CONVERTED"
+        ? rawCart.assistedSale.convertedOrderId
+        : null,
+  };
 }
 
 export interface CheckoutSummary {
@@ -216,6 +232,22 @@ export async function placeOrder(
 ): Promise<PlaceOrderResult> {
   const context = await loadContext(userId);
   if (!context) throw new Error("Carrinho vazio.");
+  if (context.assistedOrderId) {
+    if (input.giftCardCode)
+      throw new Error(
+        "Este pedido assistido já foi fechado. Use o cartão de presente em uma nova compra pelo carrinho ou apresente-o na loja.",
+      );
+    const existing = await prisma.order.findFirstOrThrow({
+      where: { id: context.assistedOrderId, userId: userId ?? "" },
+    });
+    const latest = await getLatestPaymentIntent(existing.id);
+    return {
+      orderId: existing.id,
+      orderNumber: existing.number,
+      paymentStatus: latest?.payment.status ?? existing.paymentStatus,
+      payment: latest ? toPaymentResult(latest.payment.id, latest.intent) : null,
+    };
+  }
 
   const summary = await buildSummary(context, userId, {
     couponCode: input.couponCode,
@@ -227,7 +259,7 @@ export async function placeOrder(
   // O e-mail do pagador deve ser o do comprador autenticado (o mesmo do login),
   // nunca um valor arbitrário vindo do formulário.
   const user = userId
-    ? await prisma.user.findUnique({
+    ? await prisma.user.findUniqueOrThrow({
         where: { id: userId },
         select: { email: true, name: true },
       })
@@ -238,6 +270,11 @@ export async function placeOrder(
     email: user?.email ?? input.customer.email,
     phone: input.customer.phone ?? null,
   };
+
+  // Fail before creating an order or reserving stock for a known invalid payer.
+  if (getEnv().PAYMENT_PROVIDER === "mercadopago") {
+    customer.email = normalizePayerEmail(customer.email);
+  }
 
   const discountById = new Map(
     summary.pricing.lines.map((line) => [line.id, line.discount]),
@@ -269,6 +306,15 @@ export async function placeOrder(
   if (giftCard && payable.discount <= 0)
     throw new Error("Este pedido não tem valor a pagar com cartão de presente.");
 
+  // Interest and installments apply only to the remainder after the gift card.
+  const installment =
+    payable.total > 0 &&
+    input.paymentMethod === "CREDIT_CARD" &&
+    getEnv().PAYMENT_PROVIDER === "mercadopago"
+      ? await validateCardInstallments(payable.total, input.card ?? { token: "" }, userId)
+      : null;
+  const chargeAmount = installment?.chargeAmount ?? payable.total;
+
   const requestHash = computeRequestHash({
     userId: userId ?? null,
     customer: {
@@ -286,7 +332,8 @@ export async function placeOrder(
       quantity: line.quantity,
       unitPrice: line.unitPrice,
     })),
-    totals: { grandTotal: payable.total },
+    totals: { grandTotal: chargeAmount },
+    installment,
   });
 
   // Idempotência: se a chave já produziu um pedido, devolve-o sem repetir efeitos.
@@ -310,6 +357,7 @@ export async function placeOrder(
   }
 
   const order = await createOrder({
+    assistedSaleId: context.assistedSaleId,
     userId: userId ?? null,
     customer,
     shippingAddress: input.shippingAddress,
@@ -322,7 +370,8 @@ export async function placeOrder(
         summary.pricing.shippingCost - summary.pricing.shippingDiscount,
       ),
       taxTotal: 0,
-      grandTotal: payable.total,
+      financingTotal: installment?.surchargeAmount ?? 0,
+      grandTotal: chargeAmount,
       currency: context.cart.currency,
     },
     shipping: {
@@ -345,6 +394,9 @@ export async function placeOrder(
     idempotencyKey: input.idempotencyKey ?? null,
     requestHash,
     giftCard: giftCard ? { token: giftCard.token, discount: payable.discount } : null,
+    paymentTerms: installment
+      ? { ...installment, issuerId: installment.issuerId ?? null }
+      : undefined,
   });
 
   if (Number(order.grandTotal) === 0) {
@@ -375,16 +427,19 @@ export async function placeOrder(
 
   const { payment, intent } = await initiatePayment({
     orderId: order.id,
-    amount: payable.total,
+    amount: chargeAmount,
     currency: context.cart.currency,
     method: input.paymentMethod as PaymentMethodKind,
     customer: { name: customer.name, email: customer.email },
     card: input.card
       ? {
           token: input.card.token,
-          installments: input.card.installments,
-          issuerId: input.card.issuerId ?? undefined,
-          paymentMethodId: input.card.paymentMethodId ?? undefined,
+          installments: installment?.installments ?? input.card.installments,
+          issuerId: installment
+            ? installment.issuerId
+            : (input.card.issuerId ?? undefined),
+          paymentMethodId:
+            installment?.paymentMethodId ?? input.card.paymentMethodId ?? undefined,
         }
       : undefined,
     payer: input.card?.identification

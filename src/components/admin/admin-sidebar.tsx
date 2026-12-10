@@ -2,6 +2,11 @@
 
 import {
   Bot,
+  Banknote,
+  Truck,
+  ChartNoAxesCombined,
+  Bell,
+  Link2,
   Boxes,
   CreditCard,
   Gift,
@@ -12,6 +17,8 @@ import {
   Settings,
   Shapes,
   ShoppingCart,
+  Store,
+  RotateCcw,
   Tags,
   Ticket,
   Users,
@@ -31,8 +38,16 @@ const NAV_ITEMS = [
   { href: "/admin/categorias", label: "Categorias", icon: Shapes },
   { href: "/admin/tipos", label: "Tipos de produto", icon: Boxes },
   { href: "/admin/atributos", label: "Atributos", icon: Tags },
+  { href: "/admin/caixa", label: "Caixa", icon: Banknote },
+  { href: "/admin/entradas", label: "Entrada de mercadorias", icon: Truck },
+  { href: "/admin/fornecedores", label: "Fornecedores", icon: Truck },
+  { href: "/admin/reposicao", label: "Reposição e avisos", icon: Bell },
+  { href: "/admin/financeiro", label: "Custos e lucro", icon: ChartNoAxesCombined },
+  { href: "/admin/links", label: "Links de venda", icon: Link2 },
   { href: "/admin/estoque", label: "Estoque", icon: Warehouse },
   { href: "/admin/pedidos", label: "Pedidos", icon: ShoppingCart },
+  { href: "/admin/vendas", label: "Vendas presenciais", icon: Store },
+  { href: "/admin/devolucoes", label: "Devoluções e trocas", icon: RotateCcw },
   { href: "/admin/condicionais", label: "Condicionais", icon: Boxes },
   { href: "/admin/pagamentos", label: "Pagamentos", icon: CreditCard },
   { href: "/admin/clientes", label: "Clientes", icon: Users },
@@ -47,7 +62,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
 
   return (
-    <nav className="flex flex-col gap-1 p-3">
+    <nav className="flex max-h-[calc(100dvh-4rem)] flex-col gap-1 overflow-y-auto p-3">
       {NAV_ITEMS.map((item) => {
         const active =
           item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);

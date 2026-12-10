@@ -5,9 +5,14 @@ import type { ProductStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db/prisma";
 import { slugify } from "@/lib/slug";
 import { safelyDeleteUnusedProductImages } from "./product-image.service";
+import {
+  mapProductType,
+  productTypeInclude,
+} from "@/modules/catalog/product-type.service";
 
 import type {
   CreateProductInput,
+  ProductImageInput,
   ProductVariantInput,
   UpdateProductInput,
   VariantLogisticsInput,
@@ -20,6 +25,7 @@ import type {
   ProductSummaryDTO,
   VariantAttributeDTO,
   VariantDTO,
+  ProductTypeDTO,
 } from "./types";
 
 export const productDetailInclude = {
@@ -120,6 +126,7 @@ export function mapProductDetail(product: ProductWithDetail): ProductDetailDTO {
     position: image.position,
     isPrimary: image.isPrimary,
     variantId: image.variantId,
+    attributeValueId: image.attributeValueId,
   }));
 
   const variants: VariantDTO[] = product.variants.map((variant) => {
@@ -162,7 +169,17 @@ export function mapProductDetail(product: ProductWithDetail): ProductDetailDTO {
             allowBackorder: variant.inventory.allowBackorder,
           }
         : null,
-      image: primaryImage(variant.images),
+      image:
+        primaryImage(variant.images) ??
+        primaryImage(
+          product.images.filter(
+            (image) =>
+              image.attributeValueId &&
+              variant.attributes.some(
+                (attribute) => attribute.attributeValueId === image.attributeValueId,
+              ),
+          ),
+        ),
     };
   });
 
@@ -264,6 +281,25 @@ async function resolveVariantAttributes(
   return valueToAttribute;
 }
 
+function validateImageLinks(
+  images: ProductImageInput[],
+  valueIds: Set<string>,
+  variantIds: Set<string>,
+) {
+  for (const image of images) {
+    if (!image.url || image.uploadKey)
+      throw new Error("Envie os arquivos antes de salvar as fotos.");
+    if (image.attributeValueId && !valueIds.has(image.attributeValueId)) {
+      throw new Error(
+        "A característica vinculada à foto não pertence às variantes deste produto.",
+      );
+    }
+    if (image.variantId && !variantIds.has(image.variantId)) {
+      throw new Error("A variante vinculada à foto não pertence a este produto.");
+    }
+  }
+}
+
 export async function createProduct(input: CreateProductInput) {
   const slug = await resolveProductSlug(input.name, input.slug);
   const valueToAttribute = await resolveVariantAttributes(
@@ -281,6 +317,12 @@ export async function createProduct(input: CreateProductInput) {
     );
   }
 
+  validateImageLinks(
+    input.images,
+    new Set(input.variants.flatMap((variant) => variant.attributeValueIds)),
+    new Set(),
+  );
+
   return prisma.product.create({
     data: {
       name: input.name,
@@ -295,6 +337,7 @@ export async function createProduct(input: CreateProductInput) {
       compareAtPrice: input.compareAtPrice ?? null,
       currency: input.currency,
       isFeatured: input.isFeatured,
+      conditionalEligible: input.conditionalEligible,
       metadata: (input.metadata ?? undefined) as Prisma.InputJsonValue | undefined,
       images: {
         create: input.images.map((image) => ({
@@ -302,6 +345,7 @@ export async function createProduct(input: CreateProductInput) {
           alt: image.alt ?? null,
           position: image.position,
           isPrimary: image.isPrimary,
+          attributeValueId: image.attributeValueId ?? null,
         })),
       },
       assignments: {
@@ -349,6 +393,7 @@ export async function createProduct(input: CreateProductInput) {
 }
 
 export interface AdminProductEditVariant {
+  attributeValueIds?: string[];
   id: string;
   sku: string;
   name: string | null;
@@ -363,6 +408,8 @@ export interface AdminProductEditVariant {
 }
 
 export interface AdminProductEditDTO {
+  productType?: ProductTypeDTO;
+  assignments?: { attributeId: string; attributeValueId: string | null }[];
   id: string;
   name: string;
   slug: string;
@@ -374,7 +421,10 @@ export interface AdminProductEditDTO {
   basePrice: number;
   compareAtPrice: number | null;
   isFeatured: boolean;
+  conditionalEligible: boolean;
   primaryImageUrl: string | null;
+  images: ProductImageDTO[];
+  imageAttributeOptions: { id: string; label: string }[];
   variants: AdminProductEditVariant[];
 }
 
@@ -383,8 +433,13 @@ export async function getProductForEdit(id: string): Promise<AdminProductEditDTO
   const product = await prisma.product.findUnique({
     where: { id },
     include: {
-      images: { where: { variantId: null }, orderBy: { position: "asc" } },
-      variants: { orderBy: { position: "asc" } },
+      productType: { include: productTypeInclude },
+      assignments: true,
+      images: { orderBy: { position: "asc" } },
+      variants: {
+        orderBy: { position: "asc" },
+        include: { attributes: { include: { attribute: true, attributeValue: true } } },
+      },
     },
   });
   if (!product) return null;
@@ -393,6 +448,11 @@ export async function getProductForEdit(id: string): Promise<AdminProductEditDTO
     product.images.find((image) => image.isPrimary) ?? product.images[0] ?? null;
 
   return {
+    productType: mapProductType(product.productType),
+    assignments: product.assignments.map((assignment) => ({
+      attributeId: assignment.attributeId,
+      attributeValueId: assignment.attributeValueId,
+    })),
     id: product.id,
     name: product.name,
     slug: product.slug,
@@ -405,8 +465,35 @@ export async function getProductForEdit(id: string): Promise<AdminProductEditDTO
     compareAtPrice:
       product.compareAtPrice == null ? null : toNumber(product.compareAtPrice),
     isFeatured: product.isFeatured,
+    conditionalEligible: product.conditionalEligible,
     primaryImageUrl: primary?.url ?? null,
+    images: product.images.map((image) => ({
+      id: image.id,
+      url: image.url,
+      alt: image.alt,
+      position: image.position,
+      isPrimary: image.isPrimary,
+      variantId: image.variantId,
+      attributeValueId: image.attributeValueId,
+    })),
+    imageAttributeOptions: [
+      ...new Map(
+        product.variants.flatMap((variant) =>
+          variant.attributes.map(
+            (link) =>
+              [
+                link.attributeValueId,
+                {
+                  id: link.attributeValueId,
+                  label: `${link.attribute.name}: ${link.attributeValue.value}`,
+                },
+              ] as const,
+          ),
+        ),
+      ).values(),
+    ],
     variants: product.variants.map((variant) => ({
+      attributeValueIds: variant.attributes.map((link) => link.attributeValueId),
       id: variant.id,
       sku: variant.sku,
       name: variant.name,
@@ -425,8 +512,8 @@ export async function getProductForEdit(id: string): Promise<AdminProductEditDTO
 
 /**
  * Atualiza os dados básicos do produto e de suas variantes (preços, dados de
- * envio, SKU, status) e, opcionalmente, a imagem principal. Não altera a
- * composição de atributos/variantes.
+ * envio, SKU, status) e, opcionalmente, a galeria de fotos. Não altera a
+ * composição das variantes existentes; novas combinações são acrescentadas com estoque zero.
  */
 export async function updateProduct(input: UpdateProductInput) {
   const slug = await resolveProductSlug(input.name, input.slug, input.id);
@@ -436,10 +523,140 @@ export async function updateProduct(input: UpdateProductInput) {
       : null;
 
   const { product, removedImages } = await prisma.$transaction(async (tx) => {
-    const removedImages = await tx.productImage.findMany({
-      where: { productId: input.id, variantId: null },
-      select: { url: true },
-    });
+    if (input.assignments !== undefined) {
+      const current = await tx.product.findUniqueOrThrow({
+        where: { id: input.id },
+        select: { productTypeId: true },
+      });
+      const attributes = await tx.productAttribute.findMany({
+        where: { productTypeId: current.productTypeId, isVariantDefining: false },
+        include: { values: true },
+      });
+      if (
+        new Set(input.assignments.map((assignment) => assignment.attributeId)).size !==
+          input.assignments.length ||
+        input.assignments.some(
+          (assignment) =>
+            !attributes.some(
+              (attribute) =>
+                attribute.id === assignment.attributeId &&
+                ["SELECT", "COLOR"].includes(attribute.type) &&
+                attribute.values.some(
+                  (value) => value.id === assignment.attributeValueId,
+                ),
+            ),
+        )
+      )
+        throw new Error(
+          "Uma característica descritiva não pertence ao tipo deste produto.",
+        );
+      // Only the select fields sent by this form are replaced; raw/text assignments remain intact.
+      const optionAttributes = attributes
+        .filter((attribute) => ["SELECT", "COLOR"].includes(attribute.type))
+        .map((attribute) => attribute.id);
+      await tx.productAttributeAssignment.deleteMany({
+        where: { productId: input.id, attributeId: { in: optionAttributes } },
+      });
+      for (const assignment of input.assignments)
+        await tx.productAttributeAssignment.create({
+          data: {
+            productId: input.id,
+            attributeId: assignment.attributeId,
+            attributeValueId: assignment.attributeValueId,
+          },
+        });
+    }
+    if (input.newVariants?.length) {
+      const current = await tx.product.findUniqueOrThrow({
+        where: { id: input.id },
+        select: { productTypeId: true },
+      });
+      const attributes = await tx.productAttribute.findMany({
+        where: { productTypeId: current.productTypeId, isVariantDefining: true },
+        include: { values: true },
+      });
+      const valueToAttribute = new Map(
+        attributes.flatMap((attribute) =>
+          attribute.values.map((value) => [value.id, attribute.id] as const),
+        ),
+      );
+      const existing = await tx.productVariant.findMany({
+        where: { productId: input.id },
+        select: { signature: true, position: true },
+      });
+      const signatures = new Set(existing.map((variant) => variant.signature));
+      const lastPosition = Math.max(-1, ...existing.map((variant) => variant.position));
+      for (const [index, variant] of input.newVariants.entries()) {
+        const selected = variant.attributeValueIds.map((id) => valueToAttribute.get(id));
+        if (
+          selected.some((id) => !id) ||
+          new Set(selected).size !== selected.length ||
+          attributes.some(
+            (attribute) => attribute.isRequired && !selected.includes(attribute.id),
+          )
+        )
+          throw new Error(
+            "Selecione uma opção válida para cada característica obrigatória da nova variante.",
+          );
+        const signature = variantSignature(variant.attributeValueIds);
+        if (signatures.has(signature))
+          throw new Error("Esta combinação de características já existe no produto.");
+        signatures.add(signature);
+        await tx.productVariant.create({
+          data: {
+            productId: input.id,
+            sku: variant.sku,
+            signature,
+            name: variant.name ?? null,
+            price: variant.price ?? null,
+            compareAtPrice: variant.compareAtPrice ?? null,
+            weight: variant.weight ?? null,
+            width: variant.width ?? null,
+            height: variant.height ?? null,
+            length: variant.length ?? null,
+            barcode: variant.barcode ?? null,
+            isActive: variant.isActive,
+            position: lastPosition + index + 1,
+            attributes: {
+              create: variant.attributeValueIds.map((id) => ({
+                attributeId: valueToAttribute.get(id)!,
+                attributeValueId: id,
+              })),
+            },
+            inventory: {
+              create: { quantityOnHand: 0, reorderLevel: 0, allowBackorder: false },
+            },
+          },
+        });
+      }
+    }
+    const replacesImages =
+      input.images !== undefined || input.primaryImageUrl !== undefined;
+    const imageWhere =
+      input.images !== undefined
+        ? { productId: input.id }
+        : { productId: input.id, variantId: null };
+    const removedImages = replacesImages
+      ? await tx.productImage.findMany({ where: imageWhere, select: { url: true } })
+      : [];
+    if (input.images !== undefined) {
+      const variants = await tx.productVariant.findMany({
+        where: { productId: input.id },
+        include: { attributes: true },
+      });
+      const variantIds = new Set(variants.map((variant) => variant.id));
+      validateImageLinks(
+        input.images,
+        new Set(
+          variants.flatMap((variant) =>
+            variant.attributes.map((link) => link.attributeValueId),
+          ),
+        ),
+        variantIds,
+      );
+      if (input.variants.some((variant) => !variantIds.has(variant.id)))
+        throw new Error("Variante inválida para este produto.");
+    }
     const product = await tx.product.update({
       where: { id: input.id },
       data: {
@@ -453,6 +670,7 @@ export async function updateProduct(input: UpdateProductInput) {
         basePrice: input.basePrice,
         compareAtPrice: input.compareAtPrice ?? null,
         isFeatured: input.isFeatured,
+        conditionalEligible: input.conditionalEligible,
       },
     });
 
@@ -474,20 +692,27 @@ export async function updateProduct(input: UpdateProductInput) {
       });
     }
 
-    // Somente imagens do produto (não as específicas de variante).
-    await tx.productImage.deleteMany({
-      where: { productId: input.id, variantId: null },
-    });
-    if (primaryImageUrl) {
-      await tx.productImage.create({
-        data: {
-          productId: input.id,
-          url: primaryImageUrl,
-          alt: input.name,
-          position: 0,
-          isPrimary: true,
-        },
-      });
+    if (replacesImages) {
+      await tx.productImage.deleteMany({ where: imageWhere });
+      const images =
+        input.images ??
+        (primaryImageUrl
+          ? [{ url: primaryImageUrl, alt: input.name, position: 0, isPrimary: true }]
+          : []);
+      for (const [position, image] of images.entries()) {
+        await tx.productImage.create({
+          data: {
+            productId: input.id,
+            url: image.url,
+            alt: image.alt || input.name,
+            position,
+            isPrimary: image.isPrimary,
+            attributeValueId:
+              "attributeValueId" in image ? (image.attributeValueId ?? null) : null,
+            variantId: "variantId" in image ? (image.variantId ?? null) : null,
+          },
+        });
+      }
     }
 
     return { product, removedImages };
@@ -569,28 +794,64 @@ export async function updateVariantLogistics(input: VariantLogisticsInput) {
 }
 
 export async function deleteProduct(id: string) {
-  const orderItems = await prisma.orderItem.count({ where: { productId: id } });
-  if (orderItems > 0) {
-    throw new Error(
-      "Produto com histórico de pedidos não pode ser excluído. Arquive-o (status ARCHIVED).",
-    );
+  const emptyInventory = {
+    variant: { productId: id },
+    quantityOnHand: 0,
+    quantityReserved: 0,
+    quantityOnConditional: 0,
+    quantityQuarantined: 0,
+    movements: { none: {} },
+  };
+  let result;
+  try {
+    result = await prisma.$transaction(async (tx) => {
+      // Use the same inventory locks as sales and receipts before checking/removing zero rows.
+      await tx.$queryRaw`SELECT i.id FROM inventory i JOIN product_variants v ON v.id = i."variantId" WHERE v."productId" = ${id} ORDER BY i."variantId" FOR UPDATE OF i`;
+      const orderItems = await tx.orderItem.count({ where: { productId: id } });
+      if (orderItems > 0)
+        throw new Error(
+          "Produto com histórico de pedidos não pode ser excluído. Use o status Arquivado.",
+        );
+      const inventory = await tx.inventory.findFirst({
+        where: {
+          variant: { productId: id },
+          OR: [
+            { quantityOnHand: { not: 0 } },
+            { quantityReserved: { not: 0 } },
+            { quantityOnConditional: { not: 0 } },
+            { quantityQuarantined: { not: 0 } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (inventory)
+        throw new Error(
+          "Produto com saldo em estoque, reservas, condicional ou conferência não pode ser excluído. Use o status Arquivado.",
+        );
+      const history = await tx.inventory.findFirst({
+        where: { variant: { productId: id }, movements: { some: {} } },
+        select: { id: true },
+      });
+      if (history)
+        throw new Error(
+          "Produto com histórico de movimentações de estoque não pode ser excluído. Use o status Arquivado.",
+        );
+      const images = await tx.productImage.findMany({
+        where: { productId: id },
+        select: { url: true },
+      });
+      await tx.inventory.deleteMany({ where: emptyInventory });
+      const product = await tx.product.delete({ where: { id } });
+      return { images, product };
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003")
+      throw new Error(
+        "Este produto possui vínculos com pedidos, recebimentos, reservas ou outros registros. Use o status Arquivado para preservar o histórico.",
+      );
+    throw error;
   }
-
-  const inventory = await prisma.inventory.findFirst({
-    where: { variant: { productId: id } },
-    select: { id: true },
-  });
-  if (inventory) {
-    throw new Error(
-      "Produto com estoque registrado não pode ser excluído. Arquive-o (status ARCHIVED).",
-    );
-  }
-
-  const images = await prisma.productImage.findMany({
-    where: { productId: id },
-    select: { url: true },
-  });
-  const product = await prisma.product.delete({ where: { id } });
+  const { images, product } = result;
   await safelyDeleteUnusedProductImages(images.map((image) => image.url));
   return product;
 }

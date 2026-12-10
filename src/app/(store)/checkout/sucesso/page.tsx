@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OrderInstallments } from "@/components/shared/order-installments";
 import { notFound } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -77,10 +78,17 @@ export default async function CheckoutSuccessPage({
               <span>-{formatCurrency(Number(order.giftCardDiscount))}</span>
             </div>
           ) : null}
+          {Number(order.financingTotal) > 0 ? (
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Acréscimo do parcelamento</span>
+              <span>{formatCurrency(Number(order.financingTotal))}</span>
+            </div>
+          ) : null}
           <div className="flex justify-between text-base font-semibold">
             <span>Total</span>
             <span>{formatCurrency(Number(order.grandTotal))}</span>
           </div>
+          <OrderInstallments terms={order.paymentTerms} />
         </div>
 
         <div className="mt-8 flex flex-wrap gap-3">

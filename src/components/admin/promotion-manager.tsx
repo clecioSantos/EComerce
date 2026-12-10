@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { Pencil, Trash2 } from "lucide-react";
 
 import {
   createPromotionAction,
@@ -199,7 +200,9 @@ function PromotionForm({
             onValueChange={(value) => update({ type: value as PromotionDTO["type"] })}
           >
             <SelectTrigger>
-              <SelectValue />
+              <SelectValue>
+                {(value) => TYPE_LABELS[value as PromotionDTO["type"]] ?? "Selecione"}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {Object.entries(TYPE_LABELS).map(([value, label]) => (
@@ -233,7 +236,9 @@ function PromotionForm({
             onValueChange={(value) => update({ scope: value as PromotionDTO["scope"] })}
           >
             <SelectTrigger>
-              <SelectValue />
+              <SelectValue>
+                {(value) => SCOPE_LABELS[value as PromotionDTO["scope"]] ?? "Selecione"}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {Object.entries(SCOPE_LABELS).map(([value, label]) => (
@@ -253,7 +258,14 @@ function PromotionForm({
               onValueChange={(value) => update({ categoryId: value ?? "none" })}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Selecione" />
+                <SelectValue placeholder="Selecione">
+                  {(value) =>
+                    value === "none"
+                      ? "Selecione"
+                      : (categories.find((category) => category.id === value)?.name ??
+                        "Selecione")
+                  }
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Selecione</SelectItem>
@@ -275,7 +287,14 @@ function PromotionForm({
               onValueChange={(value) => update({ productId: value ?? "none" })}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Selecione" />
+                <SelectValue placeholder="Selecione">
+                  {(value) =>
+                    value === "none"
+                      ? "Selecione"
+                      : (products.find((product) => product.id === value)?.name ??
+                        "Selecione")
+                  }
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Selecione</SelectItem>
@@ -481,12 +500,19 @@ export function PromotionManager({
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-1">
-                    <Button size="sm" variant="ghost" onClick={() => openEdit(promotion)}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="gap-2"
+                      onClick={() => openEdit(promotion)}
+                    >
+                      <Pencil className="size-4" />
                       Editar
                     </Button>
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                       onClick={() => toggleActive(promotion)}
                       disabled={pending}
                     >
@@ -494,10 +520,11 @@ export function PromotionManager({
                     </Button>
                     <Button
                       size="sm"
-                      variant="ghost"
-                      className="text-destructive"
+                      variant="destructive"
+                      className="gap-2"
                       onClick={() => setDeleting(promotion)}
                     >
+                      <Trash2 className="size-4" />
                       Excluir
                     </Button>
                   </div>
@@ -516,7 +543,7 @@ export function PromotionManager({
       </div>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? "Editar promoção" : "Nova promoção"}</DialogTitle>
             <DialogDescription>

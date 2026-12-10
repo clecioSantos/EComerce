@@ -1,5 +1,7 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { startOperationsWorker } = await import("@/modules/operations/maintenance");
+  startOperationsWorker();
   const { cleanupProductImages } =
     await import("@/modules/products/product-image.service");
   const state = globalThis as typeof globalThis & {

@@ -3,7 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ProductImageInput } from "./product-image-input";
+import { AttributeOptionInput } from "./attribute-option-input";
+import { ProductVariantFields } from "./product-variant-fields";
+import { ProductFormSection } from "./product-form-section";
+import { ComparePriceHelp } from "./compare-price-help";
+import { buildVariantMatrix, variantSignature } from "@/modules/products/variant";
+import { generateVariantSku } from "@/modules/products/sku";
+import {
+  ProductImagesInput,
+  productGallerySubmission,
+  type ProductImageDraft,
+} from "./product-images-input";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,7 +29,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { slugify } from "@/lib/slug";
 import { parseDecimalInput } from "@/lib/format";
-import { updateProductAction } from "@/modules/admin/admin.actions";
+import { submitProduct } from "@/lib/product-save-request";
+import { MAX_SKU_LENGTH } from "@/modules/products/sku";
 import type { CategoryLike } from "@/modules/categories/tree";
 import type {
   AdminProductEditDTO,
@@ -73,8 +84,110 @@ export function ProductEditForm({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [preparingImages, setPreparingImages] = useState(false);
+  const [addingOption, setAddingOption] = useState(false);
+  const [attributes, setAttributes] = useState(product.productType?.attributes ?? []);
+  const [selection, setSelection] = useState<Record<string, string[]>>({});
+  const [newVariants, setNewVariants] = useState<
+    { attributeValueIds: string[]; sku: string; label: string }[]
+  >([]);
+  const variantAttributes = attributes.filter((attribute) => attribute.isVariantDefining);
+  const descriptiveAttributes = attributes.filter(
+    (attribute) =>
+      !attribute.isVariantDefining && ["SELECT", "COLOR"].includes(attribute.type),
+  );
+  const [descriptions, setDescriptions] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      (product.assignments ?? [])
+        .filter((assignment) => assignment.attributeValueId)
+        .map((assignment) => [assignment.attributeId, assignment.attributeValueId!]),
+    ),
+  );
+  const imageOptions = [
+    ...new Map([
+      ...product.imageAttributeOptions.map((option) => [option.id, option] as const),
+      ...variantAttributes.flatMap((attribute) =>
+        attribute.values
+          .filter((value) =>
+            newVariants.some((variant) => variant.attributeValueIds.includes(value.id)),
+          )
+          .map(
+            (value) =>
+              [
+                value.id,
+                { id: value.id, label: `${attribute.name}: ${value.value}` },
+              ] as const,
+          ),
+      ),
+    ]).values(),
+  ];
+
+  function appendVariants() {
+    const missing = variantAttributes.filter(
+      (attribute) => attribute.isRequired && !selection[attribute.id]?.length,
+    );
+    if (missing.length) {
+      toast.error(
+        `Selecione valores para: ${missing.map((attribute) => attribute.name).join(", ")}`,
+      );
+      return;
+    }
+    const choices = variantAttributes
+      .filter((attribute) => selection[attribute.id]?.length)
+      .map((attribute) => ({
+        attributeId: attribute.id,
+        valueIds: selection[attribute.id],
+      }));
+    if (!choices.length) {
+      toast.error("Selecione as características da nova variante.");
+      return;
+    }
+    const count = choices.reduce((total, choice) => total * choice.valueIds.length, 1);
+    if (count + newVariants.length > 200) {
+      toast.error("Adicione até 200 novas combinações por vez.");
+      return;
+    }
+    const existing = new Set([
+      ...product.variants.map((variant) =>
+        variantSignature(variant.attributeValueIds ?? []),
+      ),
+      ...newVariants.map((variant) => variantSignature(variant.attributeValueIds)),
+    ]);
+    const labels = new Map(
+      attributes.flatMap((attribute) =>
+        attribute.values.map((value) => [value.id, value.value] as const),
+      ),
+    );
+    const additions = buildVariantMatrix(choices)
+      .filter((ids) => !existing.has(variantSignature(ids)))
+      .map((ids) => ({
+        attributeValueIds: ids,
+        sku: generateVariantSku(
+          form.name,
+          ids.map((id) => labels.get(id) ?? ""),
+        ),
+        label: ids.map((id) => labels.get(id)).join(" / "),
+      }));
+    if (!additions.length) {
+      toast.error("As combinações selecionadas já existem neste produto.");
+      return;
+    }
+    setNewVariants((current) => [...current, ...additions]);
+    toast.success(
+      `${additions.length} nova(s) variante(s) preparada(s). Salve o produto para confirmar.`,
+    );
+  }
   const [error, setError] = useState<string | null>(null);
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [images, setImages] = useState<ProductImageDraft[]>(() =>
+    product.images.map((image) => ({
+      key: image.id,
+      url: image.url,
+      alt: image.alt || "",
+      attributeValueId: image.attributeValueId,
+      variantId: image.variantId,
+      isPrimary: image.isPrimary,
+    })),
+  );
   const [form, setForm] = useState({
     name: product.name,
     status: product.status as string,
@@ -82,7 +195,7 @@ export function ProductEditForm({
     basePrice: toValue(product.basePrice),
     compareAtPrice: toValue(product.compareAtPrice),
     isFeatured: product.isFeatured,
-    imageUrl: product.primaryImageUrl ?? "",
+    conditionalEligible: product.conditionalEligible,
     description: product.description ?? "",
     shortDescription: product.shortDescription ?? "",
   });
@@ -101,6 +214,7 @@ export function ProductEditForm({
   }
 
   function handleSubmit() {
+    if (preparingImages || pending || addingOption) return;
     setError(null);
     if (form.name.trim().length < 2) {
       setError("Informe o nome do produto.");
@@ -108,9 +222,9 @@ export function ProductEditForm({
     }
 
     startTransition(async () => {
-      const imageData = new FormData();
-      if (imageFile) imageData.set("image", imageFile);
-      const result = await updateProductAction(
+      const gallery = productGallerySubmission(images);
+      const result = await submitProduct(
+        "update",
         {
           id: product.id,
           name: form.name.trim(),
@@ -123,7 +237,21 @@ export function ProductEditForm({
           basePrice: Number(form.basePrice) || 0,
           compareAtPrice: parseDecimalInput(form.compareAtPrice),
           isFeatured: form.isFeatured,
-          primaryImageUrl: form.imageUrl.trim(),
+          conditionalEligible: form.conditionalEligible,
+          images: gallery.images,
+          assignments: product.productType
+            ? descriptiveAttributes
+                .filter((attribute) => descriptions[attribute.id])
+                .map((attribute) => ({
+                  attributeId: attribute.id,
+                  attributeValueId: descriptions[attribute.id],
+                }))
+            : undefined,
+          newVariants: newVariants.map((variant) => ({
+            sku: variant.sku,
+            attributeValueIds: variant.attributeValueIds,
+            isActive: true,
+          })),
           variants: variants.map((variant) => ({
             id: variant.id,
             sku: variant.sku.trim(),
@@ -138,11 +266,8 @@ export function ProductEditForm({
             isActive: variant.isActive,
           })),
         },
-        imageData,
-      ).catch(() => ({
-        ok: false,
-        error: "Não foi possível salvar. Verifique a conexão e tente novamente.",
-      }));
+        gallery.data,
+      );
 
       if (result.ok) {
         toast.success("Produto atualizado.");
@@ -177,7 +302,12 @@ export function ProductEditForm({
               }}
             >
               <SelectTrigger>
-                <SelectValue />
+                <SelectValue>
+                  {(value) =>
+                    STATUS_OPTIONS.find((option) => option.value === value)?.label ??
+                    "Selecione"
+                  }
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {STATUS_OPTIONS.map((option) => (
@@ -198,7 +328,14 @@ export function ProductEditForm({
               }}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Sem categoria" />
+                <SelectValue placeholder="Sem categoria">
+                  {(value) =>
+                    value === "none"
+                      ? "Sem categoria"
+                      : (categories.find((category) => category.id === value)?.name ??
+                        "Sem categoria")
+                  }
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Sem categoria</SelectItem>
@@ -224,7 +361,10 @@ export function ProductEditForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="compareAtPrice">Preço comparativo (R$)</Label>
+            <div className="flex items-center gap-2">
+              <Label htmlFor="compareAtPrice">Preço comparativo (R$)</Label>
+              <ComparePriceHelp />
+            </div>
             <Input
               id="compareAtPrice"
               type="text"
@@ -232,27 +372,6 @@ export function ProductEditForm({
               step="0.01"
               value={form.compareAtPrice}
               onChange={(event) => update({ compareAtPrice: event.target.value })}
-            />
-          </div>
-
-          <div className="flex items-center gap-2 pt-6">
-            <Checkbox
-              id="isFeatured"
-              checked={form.isFeatured}
-              onCheckedChange={(value) => update({ isFeatured: value === true })}
-            />
-            <Label htmlFor="isFeatured">Produto em destaque</Label>
-          </div>
-
-          <div className="space-y-2 sm:col-span-2">
-            <ProductImageInput
-              currentUrl={form.imageUrl}
-              file={imageFile}
-              disabled={pending}
-              onChange={(file, remove) => {
-                setImageFile(file);
-                if (remove) update({ imageUrl: "" });
-              }}
             />
           </div>
 
@@ -264,12 +383,190 @@ export function ProductEditForm({
               onChange={(event) => update({ description: event.target.value })}
             />
           </div>
+          <div className="flex items-center gap-2 pt-6">
+            <Checkbox
+              id="isFeatured"
+              checked={form.isFeatured}
+              onCheckedChange={(value) => update({ isFeatured: value === true })}
+            />
+            <Label htmlFor="isFeatured">Produto em destaque</Label>
+          </div>
+          <div className="flex items-center gap-2 pt-6">
+            <Checkbox
+              id="conditionalEligible"
+              checked={form.conditionalEligible}
+              onCheckedChange={(value) => update({ conditionalEligible: value === true })}
+            />
+            <Label htmlFor="conditionalEligible">Disponível para venda condicional</Label>
+          </div>
         </div>
       </section>
 
-      <section className="bg-background space-y-4 rounded-lg border p-5">
+      {descriptiveAttributes.length ? (
+        <section className="bg-background space-y-4 rounded-lg border p-5">
+          <h2 className="text-lg font-semibold">Características descritivas</h2>
+          {descriptiveAttributes.map((attribute) => (
+            <div key={attribute.id} className="space-y-2">
+              <Label htmlFor={`description-option-${attribute.id}`}>
+                {attribute.name}
+              </Label>
+              <Select
+                value={descriptions[attribute.id] ?? "none"}
+                onValueChange={(value) =>
+                  value &&
+                  setDescriptions((current) => ({
+                    ...current,
+                    [attribute.id]: value === "none" ? "" : value,
+                  }))
+                }
+              >
+                <SelectTrigger id={`description-option-${attribute.id}`}>
+                  <SelectValue>
+                    {(value) =>
+                      attribute.values.find((option) => option.id === value)?.value ??
+                      "Não informar"
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Não informar</SelectItem>
+                  {attribute.values.map((option) => (
+                    <SelectItem key={option.id} value={option.id}>
+                      {option.value}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <AttributeOptionInput
+                attribute={attribute}
+                disabled={pending || preparingImages || addingOption}
+                onPendingChange={setAddingOption}
+                onAdded={(option) => {
+                  setAttributes((current) =>
+                    current.map((item) =>
+                      item.id === option.attributeId
+                        ? {
+                            ...item,
+                            values: [
+                              ...item.values.filter((value) => value.id !== option.id),
+                              option,
+                            ],
+                          }
+                        : item,
+                    ),
+                  );
+                  setDescriptions((current) => ({
+                    ...current,
+                    [option.attributeId]: option.id,
+                  }));
+                }}
+              />
+            </div>
+          ))}
+        </section>
+      ) : null}
+
+      {variantAttributes.length ? (
+        <ProductFormSection
+          title="Adicionar características e variantes"
+          count={newVariants.length}
+        >
+          <p className="text-muted-foreground text-sm">
+            Cadastre uma opção ou selecione as combinações que deseja acrescentar. As
+            variantes atuais e seus estoques serão mantidos. Novas variantes começam com
+            estoque zero.
+          </p>
+          {variantAttributes.map((attribute) => (
+            <div key={attribute.id} className="space-y-2">
+              <Label>
+                {attribute.name}
+                {attribute.isRequired ? " *" : ""}
+              </Label>
+              <div className="flex flex-wrap gap-2">
+                {attribute.values.map((value) => (
+                  <Button
+                    key={value.id}
+                    type="button"
+                    size="sm"
+                    disabled={pending || addingOption}
+                    variant={
+                      selection[attribute.id]?.includes(value.id) ? "default" : "outline"
+                    }
+                    onClick={() =>
+                      setSelection((current) => ({
+                        ...current,
+                        [attribute.id]: current[attribute.id]?.includes(value.id)
+                          ? current[attribute.id].filter((id) => id !== value.id)
+                          : [...(current[attribute.id] ?? []), value.id],
+                      }))
+                    }
+                  >
+                    {value.value}
+                  </Button>
+                ))}
+              </div>
+              <AttributeOptionInput
+                attribute={attribute}
+                disabled={pending || preparingImages || addingOption}
+                onPendingChange={setAddingOption}
+                onAdded={(option) => {
+                  setAttributes((current) =>
+                    current.map((item) =>
+                      item.id === option.attributeId
+                        ? {
+                            ...item,
+                            values: [
+                              ...item.values.filter((value) => value.id !== option.id),
+                              option,
+                            ],
+                          }
+                        : item,
+                    ),
+                  );
+                  setSelection((current) => ({
+                    ...current,
+                    [option.attributeId]: [
+                      ...new Set([...(current[option.attributeId] ?? []), option.id]),
+                    ],
+                  }));
+                }}
+              />
+            </div>
+          ))}
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={pending || addingOption}
+            onClick={appendVariants}
+          >
+            Adicionar combinações
+          </Button>
+          {newVariants.map((variant) => (
+            <div
+              key={variant.sku}
+              className="flex items-center justify-between gap-2 rounded-md border p-3"
+            >
+              <span>{variant.label} · estoque inicial: 0</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={pending}
+                onClick={() =>
+                  setNewVariants((current) =>
+                    current.filter((item) => item.sku !== variant.sku),
+                  )
+                }
+              >
+                Remover combinação {variant.label}
+              </Button>
+            </div>
+          ))}
+        </ProductFormSection>
+      ) : null}
+
+      <ProductFormSection title="Variantes" count={variants.length}>
         <div>
-          <h2 className="text-lg font-semibold">Variantes</h2>
           <p className="text-muted-foreground text-sm">
             Preços e dados de envio por variante. Deixe o preço vazio para herdar o preço
             base.
@@ -278,11 +575,24 @@ export function ProductEditForm({
 
         <div className="space-y-3">
           {variants.map((variant, index) => (
-            <div key={variant.id} className="space-y-3 rounded-md border p-3">
+            <ProductVariantFields
+              key={variant.id}
+              attributes={attributes}
+              valueIds={
+                product.variants.find((item) => item.id === variant.id)
+                  ?.attributeValueIds ?? []
+              }
+              name={product.variants.find((item) => item.id === variant.id)?.name}
+              index={index}
+            >
               <div className="grid gap-3 sm:grid-cols-[1fr_120px_120px_auto]">
                 <div className="space-y-2">
-                  <Label className="text-xs">SKU</Label>
+                  <Label htmlFor={`variant-sku-${index}`} className="text-xs">
+                    SKU
+                  </Label>
                   <Input
+                    id={`variant-sku-${index}`}
+                    maxLength={MAX_SKU_LENGTH}
                     value={variant.sku}
                     onChange={(event) =>
                       updateVariant(index, { sku: event.target.value })
@@ -303,8 +613,14 @@ export function ProductEditForm({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs">Preço comparativo</Label>
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor={`variant-compare-price-${index}`} className="text-xs">
+                      Preço comparativo
+                    </Label>
+                    <ComparePriceHelp />
+                  </div>
                   <Input
+                    id={`variant-compare-price-${index}`}
                     type="text"
                     inputMode="decimal"
                     step="0.01"
@@ -384,10 +700,18 @@ export function ProductEditForm({
                   </div>
                 </div>
               </div>
-            </div>
+            </ProductVariantFields>
           ))}
         </div>
-      </section>
+      </ProductFormSection>
+
+      <ProductImagesInput
+        onPreparingChange={setPreparingImages}
+        images={images}
+        options={imageOptions}
+        disabled={pending}
+        onChange={setImages}
+      />
 
       {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
@@ -399,8 +723,16 @@ export function ProductEditForm({
         >
           Cancelar
         </Button>
-        <Button type="button" onClick={handleSubmit} disabled={pending}>
-          {pending ? "Salvando..." : "Salvar alterações"}
+        <Button
+          type="button"
+          onClick={handleSubmit}
+          disabled={pending || preparingImages || addingOption}
+        >
+          {preparingImages
+            ? "Preparando fotos..."
+            : pending
+              ? "Salvando..."
+              : "Salvar alterações"}
         </Button>
       </div>
     </div>

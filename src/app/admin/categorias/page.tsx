@@ -1,67 +1,37 @@
 import { CategoryForm } from "@/components/admin/category-form";
-import { getCategoryTree } from "@/modules/categories/category.service";
-import type { CategoryNode } from "@/modules/categories/tree";
-import type { CategoryLike } from "@/modules/categories/tree";
+import { listAllCategories } from "@/modules/categories/category.service";
+import { buildCategoryTree, type CategoryNode } from "@/modules/categories/tree";
 
 export const dynamic = "force-dynamic";
-
 export const metadata = { title: "Categorias" };
-
-interface FlatCategory extends CategoryLike {
+type AdminCategory = Awaited<ReturnType<typeof listAllCategories>>[number];
+interface FlatCategory extends AdminCategory {
   depth: number;
 }
-
-function flatten(nodes: CategoryNode<CategoryLike>[], depth = 0): FlatCategory[] {
+function flatten(nodes: CategoryNode<AdminCategory>[], depth = 0): FlatCategory[] {
   return nodes.flatMap((node) => [
     { ...node.category, depth },
     ...flatten(node.children, depth + 1),
   ]);
 }
-
 export default async function AdminCategoriesPage() {
-  const tree = await getCategoryTree();
-  const flat = flatten(tree);
-  const all: CategoryLike[] = flat.map((category) => ({
-    id: category.id,
-    name: category.name,
-    slug: category.slug,
-    parentId: category.parentId,
-    position: category.position,
+  const flat = flatten(buildCategoryTree(await listAllCategories()));
+  const categories = flat.map(({ weight, height, width, length, ...category }) => ({
+    ...category,
+    weight: weight == null ? null : Number(weight),
+    height: height == null ? null : Number(height),
+    width: width == null ? null : Number(width),
+    length: length == null ? null : Number(length),
   }));
-
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Categorias</h1>
         <p className="text-muted-foreground text-sm">
-          Estrutura hierárquica genérica (qualquer segmento).
+          Gerencie as categorias e sua hierarquia.
         </p>
       </div>
-
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="bg-background rounded-lg border p-5">
-          <h2 className="mb-4 text-sm font-semibold">Árvore</h2>
-          <ul className="space-y-1">
-            {flat.map((category) => (
-              <li
-                key={category.id}
-                className="text-sm"
-                style={{ paddingLeft: `${category.depth * 20}px` }}
-              >
-                <span className="font-medium">{category.name}</span>
-                <span className="text-muted-foreground"> · /{category.slug}</span>
-              </li>
-            ))}
-            {flat.length === 0 ? (
-              <li className="text-muted-foreground text-sm">
-                Nenhuma categoria cadastrada.
-              </li>
-            ) : null}
-          </ul>
-        </div>
-
-        <CategoryForm categories={all} />
-      </div>
+      <CategoryForm categories={categories} />
     </div>
   );
 }

@@ -10,8 +10,14 @@ const mocks = vi.hoisted(() => ({
   gift: vi.fn(),
   existingOrder: vi.fn(),
   existingPayment: vi.fn(),
+  env: vi.fn(),
+  installment: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/env", () => ({ getEnv: mocks.env }));
+vi.mock("@/modules/payments/installments.service", () => ({
+  validateCardInstallments: mocks.installment,
+}));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
@@ -37,7 +43,7 @@ vi.mock("@/modules/promotions/promotion.service", () => ({
   validateCouponForCart: vi.fn(),
 }));
 vi.mock("@/modules/shipping/quote.service", () => ({
-  buildShippingItems: () => [],
+  buildResolvedShippingItems: async () => [],
   quoteShippingForItems: async () => [
     { id: "fixed", provider: "fixed", label: "Entrega", price: 10 },
   ],
@@ -93,6 +99,7 @@ const input: CheckoutOrderInput = {
 };
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.env.mockReturnValue({ PAYMENT_PROVIDER: "mock" });
   mocks.existingOrder.mockResolvedValue(null);
   mocks.cancel.mockResolvedValue({ id: "order", status: "CANCELED" });
   mocks.existingPayment.mockResolvedValue(null);
@@ -114,6 +121,38 @@ beforeEach(() => {
 });
 
 describe("checkout gift card settlement", () => {
+  it("validates installments on the remaining amount after gift card deduction", async () => {
+    mocks.env.mockReturnValue({ PAYMENT_PROVIDER: "mercadopago" });
+    mocks.installment.mockResolvedValue({
+      chargeAmount: 66,
+      surchargeAmount: 6,
+      installments: 2,
+      issuerId: "issuer",
+      paymentMethodId: "visa",
+    });
+    const credit = {
+      ...input,
+      paymentMethod: "CREDIT_CARD" as const,
+      card: { token: "credit-token", installments: 2 },
+    };
+    await placeOrder(null, credit);
+    expect(mocks.installment).toHaveBeenCalledWith(60, credit.card, null);
+    expect(mocks.initiate).toHaveBeenCalledWith(expect.objectContaining({ amount: 66 }));
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        totals: expect.objectContaining({ grandTotal: 66, financingTotal: 6 }),
+        giftCard: { token, discount: 50 },
+      }),
+    );
+  });
+  it("skips installment validation when a gift covers a credit-card checkout in full", async () => {
+    mocks.env.mockReturnValue({ PAYMENT_PROVIDER: "mercadopago" });
+    mocks.gift.mockResolvedValue({ token, amount: 20000 });
+    await placeOrder(null, { ...input, paymentMethod: "CREDIT_CARD" });
+    expect(mocks.installment).not.toHaveBeenCalled();
+    expect(mocks.initiate).not.toHaveBeenCalled();
+    expect(mocks.confirm).toHaveBeenCalledExactlyOnceWith("order");
+  });
   it("charges only the remainder after products and shipping, and reserves the card", async () => {
     await placeOrder(null, input);
     expect(mocks.create).toHaveBeenCalledWith(

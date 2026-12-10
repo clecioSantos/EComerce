@@ -278,7 +278,44 @@ O gateway `mercadopago` está registrado em
 
 Documentação completa: [`docs/mercadopago.md`](docs/mercadopago.md).
 
+### Parcelamento configurável
+
+Em **Admin → Pagamentos → Parcelamento no cartão**, configure o limite de parcelas,
+o mínimo por parcela, as opções habilitadas e a política de juros. Desativar
+parcelamento mantém somente 1x. O limite administrativo pode chegar a 24, mas o
+checkout oferece apenas as opções realmente disponíveis para a conta e o cartão.
+
+- **Juros do Mercado Pago:** consulta os valores reais da operadora, sem acréscimo
+  da loja. O total financiado e os juros aparecem ao comprador; esses juros não
+  são incorporados à receita da loja.
+- **Percentuais da loja:** permite definir parcelas sem juros e um percentual
+  total para cada quantidade de parcelas. Por exemplo, 5% em 3x transforma uma
+  compra de R$ 100 em R$ 105, divididos em 3 parcelas. O percentual incide sobre o
+  total com descontos e frete, uma única vez; não é uma taxa mensal. Configure
+  também os planos sem juros na conta Mercado Pago: opções com juros adicionais
+  para o comprador são excluídas para evitar cobrança duplicada. As tarifas da
+  operadora continuam a cargo da loja.
+
+As consultas usam preços recalculados no servidor. Antes de criar o pedido ou
+reservar estoque, o servidor consulta o cartão tokenizado e confirma as condições
+selecionadas. Alterações de valor exigem nova seleção. O pedido registra as
+condições em `paymentTerms` e o acréscimo da loja em `financingTotal`, incluído uma
+única vez em `grandTotal` e no valor enviado ao gateway. Pedidos antigos mantêm
+seus snapshots. Pix, vendas presenciais e pagamentos de condicionais via Pix não
+recebem acréscimos de parcelamento.
+
+O deploy requer a migração `20261205000100_installment_settings`. Os testes de
+integração de parcelamento usam PostgreSQL e um simulador HTTP local; não fazem
+cobranças reais.
+
 ---
+
+## Devoluções e trocas
+
+Em **Admin → Devoluções e trocas**, registre devoluções totais/parciais e trocas
+de vendas online ou presenciais. O fluxo confere quantidades, descontos, destino
+das peças e diferenças de valor, com histórico e acerto presencial ou estorno
+pelo Mercado Pago. Veja o [guia de devoluções e trocas](docs/returns.md).
 
 ## Promoções e cupons
 

@@ -23,7 +23,7 @@ export function ProductCard({ product }: { product: ProductSummaryDTO }) {
             alt={product.name}
             fill
             sizes="(max-width: 768px) 50vw, 25vw"
-            className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.035]"
+            className="object-contain"
           />
         ) : (
           <div className="text-muted-foreground flex h-full items-center justify-center text-xs">

@@ -9,15 +9,11 @@ import { prisma } from "@/lib/db/prisma";
  * Data Access Layer — centraliza autenticação e autorização.
  * Use sempre estas funções perto da fonte de dados.
  */
-export const getSession = cache(async () => {
-  return auth();
-});
-
-export const getCurrentUser = cache(async () => {
-  const session = await getSession();
+const authenticatedIdentity = cache(async () => {
+  const session = await auth();
   if (!session?.user?.id) return null;
 
-  return prisma.user.findUnique({
+  const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
       id: true,
@@ -26,9 +22,19 @@ export const getCurrentUser = cache(async () => {
       phone: true,
       image: true,
       role: true,
+      sessionVersion: true,
     },
   });
+  if (!user || user.sessionVersion !== (session.user.sessionVersion ?? 0)) return null;
+  return { session, user };
 });
+
+export const getSession = cache(
+  async () => (await authenticatedIdentity())?.session ?? null,
+);
+export const getCurrentUser = cache(
+  async () => (await authenticatedIdentity())?.user ?? null,
+);
 
 export async function requireUser() {
   const user = await getCurrentUser();

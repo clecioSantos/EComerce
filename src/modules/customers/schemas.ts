@@ -1,11 +1,12 @@
 import { z } from "zod";
 
 import { cepSchema } from "@/modules/shipping/schemas";
+import { newPasswordSchema } from "./security.schemas";
 
 export const registerCustomerSchema = z.object({
   name: z.string().min(2).max(120),
-  email: z.email(),
-  password: z.string().min(8).max(72),
+  email: z.email().trim().toLowerCase(),
+  password: newPasswordSchema,
   phone: z.string().max(30).optional().nullable(),
 });
 

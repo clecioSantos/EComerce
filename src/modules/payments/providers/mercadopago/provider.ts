@@ -98,8 +98,9 @@ export class MercadoPagoProvider implements PaymentProvider {
     const refund = await this.createClient(accessToken).refund(
       input.providerPaymentId,
       input.amount,
-      input.providerPaymentId ? `refund:${input.providerPaymentId}` : undefined,
+      input.idempotencyKey ?? (input.providerPaymentId ? `refund:${input.providerPaymentId}` : undefined),
     );
+    if (refund.status !== "approved" || refund.id == null) throw new MercadoPagoError({ kind: "api", message: "O Mercado Pago ainda não confirmou o reembolso." });
     return {
       providerTransactionId: String(refund.id),
       status: "REFUNDED",

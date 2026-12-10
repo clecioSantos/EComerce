@@ -70,12 +70,25 @@ export async function conditionalAction(input: unknown) {
           customerPaysShipping: v.customerPaysShipping === "on",
         });
         break;
-      case "profile":
+      case "profile": {
+        const useStoreLimits = v.useStoreLimits === "on";
+        const storePolicy = useStoreLimits
+          ? await prisma.conditionalSettings.findUnique({ where: { storeId: "legacy-store" } })
+          : null;
         await conditional.saveProfile(actor, {
           ...v,
+          ...(useStoreLimits ? {
+            maxOpenAmount: Number(storePolicy?.maxOpenAmount ?? 0),
+            maxOpenUnits: storePolicy?.maxOpenUnits ?? 0,
+            maxCaseAmount: Number(storePolicy?.maxCaseAmount ?? 0),
+            maxCaseUnits: storePolicy?.maxCaseUnits ?? 0,
+            maxOpenCases: storePolicy?.maxOpenCases ?? 0,
+          } : {}),
+          useStoreLimits,
           eligibleUntil: v.eligibleUntil ? `${v.eligibleUntil}T23:59:59-03:00` : null,
         });
         break;
+      }
       case "product":
         await conditional.setProductEligibility(
           actor,

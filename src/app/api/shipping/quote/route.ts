@@ -10,7 +10,7 @@ import {
   type ShippingErrorCode,
 } from "@/modules/shipping/errors";
 import {
-  buildShippingItems,
+  buildResolvedShippingItems,
   quoteShippingForItems,
   sumShippingItemsSubtotal,
 } from "@/modules/shipping/quote.service";
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
       items: cart.items.length,
     });
 
-    const items = buildShippingItems(cart.items);
+    const items = await buildResolvedShippingItems(cart.items);
     const options = await quoteShippingForItems({
       items,
       subtotal: sumShippingItemsSubtotal(items),

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OrderInstallments } from "@/components/shared/order-installments";
 import { notFound, redirect } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
@@ -94,10 +95,24 @@ export default async function OrderDetailPage({
             <span>-{formatCurrency(Number(order.giftCardDiscount))}</span>
           </div>
         ) : null}
+        {Number(order.financingTotal) > 0 ? (
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Acréscimo do parcelamento</span>
+            <span>{formatCurrency(Number(order.financingTotal))}</span>
+          </div>
+        ) : null}
         <div className="flex justify-between text-base font-semibold">
           <span>Total</span>
           <span>{formatCurrency(Number(order.grandTotal))}</span>
         </div>
+        <OrderInstallments terms={order.paymentTerms} />
+        {Number(order.returnedTotal) > 0 ? (
+          <div className="bg-muted mt-3 rounded-md p-3 text-sm">
+            Valor registrado em devoluções / trocas:{" "}
+            {formatCurrency(Number(order.returnedTotal))}. O acerto financeiro é
+            acompanhado pela loja.
+          </div>
+        ) : null}
       </div>
     </div>
   );

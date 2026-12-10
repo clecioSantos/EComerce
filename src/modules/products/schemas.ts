@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { productImageFilename } from "@/lib/product-image-path";
+import { MAX_PRODUCT_IMAGES, productImageFilename } from "@/lib/product-image-path";
+import { MAX_SKU_LENGTH } from "./sku";
 
 const imageUrlSchema = z.union([
   z.url(),
@@ -22,6 +23,11 @@ export const productStatusSchema = z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]);
 
 const slugField = z.string().min(1).max(160).optional();
 const idField = z.string().min(1);
+const skuField = z
+  .string()
+  .trim()
+  .min(1, "Informe o SKU da variação.")
+  .max(MAX_SKU_LENGTH, `O SKU deve ter no máximo ${MAX_SKU_LENGTH} caracteres.`);
 
 export const attributeValueInputSchema = z.object({
   value: z.string().min(1).max(120),
@@ -71,7 +77,7 @@ export const productAssignmentSchema = z.object({
 
 export const productVariantInputSchema = z
   .object({
-    sku: z.string().min(1).max(80),
+    sku: skuField,
     name: z.string().max(160).optional().nullable(),
     price: z.coerce.number().min(0).optional().nullable(),
     compareAtPrice: z.coerce.number().min(0).optional().nullable(),
@@ -104,13 +110,24 @@ export const productVariantInputSchema = z
     },
   );
 
-export const productImageSchema = z.object({
-  url: imageUrlSchema,
-  alt: z.string().max(160).optional().nullable(),
-  position: z.coerce.number().int().min(0).default(0),
-  isPrimary: z.coerce.boolean().default(false),
-  variantSku: z.string().optional().nullable(),
-});
+export const productImageSchema = z
+  .object({
+    url: z.union([imageUrlSchema, z.literal("")]),
+    uploadKey: z
+      .string()
+      .regex(/^[a-zA-Z0-9_-]{1,80}$/)
+      .optional(),
+    attributeValueId: z.string().min(1).optional().nullable(),
+    variantId: z.string().min(1).optional().nullable(),
+    alt: z.string().max(160).optional().nullable(),
+    position: z.coerce.number().int().min(0).default(0),
+    isPrimary: z.coerce.boolean().default(false),
+    variantSku: z.string().optional().nullable(),
+  })
+  .refine(
+    (image) => Boolean(image.url) !== Boolean(image.uploadKey),
+    "Informe uma imagem existente ou um arquivo para envio.",
+  );
 
 /** Edição dos dados logísticos de uma variante existente (frete). */
 export const variantLogisticsSchema = z.object({
@@ -125,7 +142,7 @@ export const variantLogisticsSchema = z.object({
 export const updateProductVariantSchema = z
   .object({
     id: idField,
-    sku: z.string().min(1).max(80),
+    sku: skuField,
     name: z.string().max(160).optional().nullable(),
     price: z.coerce.number().min(0).optional().nullable(),
     compareAtPrice: z.coerce.number().min(0).optional().nullable(),
@@ -161,10 +178,14 @@ export const updateProductSchema = z
     basePrice: z.coerce.number().min(0),
     compareAtPrice: z.coerce.number().min(0).optional().nullable(),
     isFeatured: z.coerce.boolean().default(false),
+    conditionalEligible: z.boolean().default(true),
     primaryImageUrl: z
       .union([imageUrlSchema, z.literal("")])
       .optional()
       .nullable(),
+    images: z.array(productImageSchema).max(MAX_PRODUCT_IMAGES).optional(),
+    newVariants: z.array(productVariantInputSchema).max(200).optional(),
+    assignments: z.array(productAssignmentSchema).optional(),
     variants: z
       .array(updateProductVariantSchema)
       .min(1, "Mantenha ao menos uma variante"),
@@ -191,8 +212,9 @@ export const createProductSchema = z
     compareAtPrice: z.coerce.number().min(0).optional().nullable(),
     currency: z.string().length(3).default("BRL"),
     isFeatured: z.coerce.boolean().default(false),
+    conditionalEligible: z.boolean().default(true),
     metadata: z.record(z.string(), z.unknown()).optional().nullable(),
-    images: z.array(productImageSchema).default([]),
+    images: z.array(productImageSchema).max(MAX_PRODUCT_IMAGES).default([]),
     assignments: z.array(productAssignmentSchema).default([]),
     variants: z.array(productVariantInputSchema).min(1, "Crie ao menos uma variante"),
   })

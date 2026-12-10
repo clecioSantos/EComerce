@@ -6,8 +6,10 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/prisma";
 import { customerSummary } from "@/modules/conditional/service";
 import { STORE_ID, ELIGIBILITY_LABELS } from "@/modules/conditional/rules";
-import { ActionForm, Field, LimitFields } from "@/components/conditional/action-form";
+import { ActionForm, Field } from "@/components/conditional/action-form";
+import { CustomerConditionalLimits } from "@/components/conditional/customer-limits";
 import { CustomerCapacity } from "@/components/conditional/customer-capacity";
+import { PromoteCustomerButton } from "@/components/admin/promote-customer-button";
 import { formatDateTime } from "@/lib/format";
 export const dynamic = "force-dynamic";
 export default async function CustomerDetailPage({
@@ -21,7 +23,7 @@ export default async function CustomerDetailPage({
     where: { id },
     include: { addresses: true },
   });
-  if (!user || user.role !== "CUSTOMER") notFound();
+  if (!user) notFound();
   const [summary, history] = await Promise.all([
     customerSummary(id),
     prisma.conditionalProfileEvent.findMany({
@@ -62,6 +64,26 @@ export default async function CustomerDetailPage({
           </p>
         ))}
       </section>
+      <section className="bg-background space-y-3 rounded border p-5">
+        <h2 className="text-xl font-semibold">Acesso à loja</h2>
+        <p>Tipo de conta: {user.role === "ADMIN" ? "Administrador" : "Cliente"}</p>
+        {user.role === "CUSTOMER" ? (
+          <>
+            <p className="text-muted-foreground text-sm">
+              Administradores têm acesso completo ao painel e podem gerenciar a loja e
+              promover outras contas.
+            </p>
+            <PromoteCustomerButton userId={id} name={user.name ?? user.email} />
+          </>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            Esta conta já possui acesso ao painel administrativo.
+          </p>
+        )}
+      </section>
+      <Link href={`/admin/clientes/historico/${id}`} className="inline-block underline">
+        Compras, devoluções e preferências do cliente
+      </Link>
       <CustomerCapacity summary={summary} admin />
       <Button
         className="min-h-11 px-4"
@@ -73,8 +95,9 @@ export default async function CustomerDetailPage({
       <section className="bg-background space-y-4 rounded border p-5">
         <h2 className="text-xl font-semibold">Elegibilidade e limites individuais</h2>
         <p className="text-muted-foreground text-sm">
-          Os limites efetivos respeitam também os tetos da loja. Valores ausentes ou zero
-          não são ilimitados.
+          Por padrão, a cliente segue os limites configurados na loja. Desmarque a opção
+          abaixo somente quando precisar de valores próprios. Os limites personalizados
+          continuam sujeitos aos tetos da loja.
         </p>
         <ActionForm
           operation="profile"
@@ -96,13 +119,27 @@ export default async function CustomerDetailPage({
               ))}
             </select>
           </label>
-          <LimitFields
-            data={
+          <CustomerConditionalLimits
+            useStoreLimits={p?.useStoreLimits ?? true}
+            profile={
               p
                 ? {
-                    ...p,
-                    maxOpenAmount: String(p.maxOpenAmount),
-                    maxCaseAmount: String(p.maxCaseAmount),
+                    maxOpenAmount: Number(p.maxOpenAmount),
+                    maxOpenUnits: p.maxOpenUnits,
+                    maxCaseAmount: Number(p.maxCaseAmount),
+                    maxCaseUnits: p.maxCaseUnits,
+                    maxOpenCases: p.maxOpenCases,
+                  }
+                : null
+            }
+            policy={
+              summary.policy
+                ? {
+                    maxOpenAmount: Number(summary.policy.maxOpenAmount),
+                    maxOpenUnits: summary.policy.maxOpenUnits,
+                    maxCaseAmount: Number(summary.policy.maxCaseAmount),
+                    maxCaseUnits: summary.policy.maxCaseUnits,
+                    maxOpenCases: summary.policy.maxOpenCases,
                   }
                 : null
             }

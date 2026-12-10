@@ -52,8 +52,9 @@ export function ProductDeleteButton({
           <DialogTitle>Excluir produto</DialogTitle>
           <DialogDescription>
             Tem certeza que deseja excluir <strong>{productName}</strong>? Esta ação não
-            pode ser desfeita. Produtos com estoque ou pedidos registrados não podem ser
-            excluídos — nesses casos, use o status <em>Arquivado</em>.
+            pode ser desfeita. Produtos com saldo, reservas ou histórico de pedidos e
+            movimentações não podem ser excluídos — nesses casos, use o status{" "}
+            <em>Arquivado</em>.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

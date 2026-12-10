@@ -20,6 +20,16 @@ const validProduct = {
 };
 
 describe("createProductSchema", () => {
+  it("aceita SKU de 80 caracteres, remove espaços e rejeita SKU acima do limite", () => {
+    const withSku = (sku: string) => createProductSchema.safeParse({
+      ...validProduct, variants: [{ ...validProduct.variants[0], sku }],
+    });
+    const result = withSku(` ${"A".repeat(80)} `);
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.variants[0].sku).toBe("A".repeat(80));
+    expect(withSku("A".repeat(81)).success).toBe(false);
+    expect(withSku("   ").success).toBe(false);
+  });
   it("aceita um produto válido", () => {
     const result = createProductSchema.safeParse(validProduct);
     expect(result.success).toBe(true);

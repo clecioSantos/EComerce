@@ -14,6 +14,9 @@ import { Separator } from "@/components/ui/separator";
 import { addToCartAction } from "@/modules/cart/cart.actions";
 import { findVariantBySelection } from "@/modules/products/variant";
 import type { ProductDetailDTO } from "@/modules/products/types";
+import { initialProductVariant } from "@/modules/products/gallery";
+import { useProductMedia } from "./product-media-provider";
+import { RestockSignup } from "./restock-signup";
 
 interface AttributeOption {
   id: string;
@@ -21,7 +24,14 @@ interface AttributeOption {
   values: { id: string; value: string }[];
 }
 
-export function PurchasePanel({ product }: { product: ProductDetailDTO }) {
+export function PurchasePanel({
+  product,
+  restockEnabled = false,
+}: {
+  product: ProductDetailDTO;
+  restockEnabled?: boolean;
+}) {
+  const media = useProductMedia();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -45,13 +55,7 @@ export function PurchasePanel({ product }: { product: ProductDetailDTO }) {
     return [...map.values()];
   }, [product.variants]);
 
-  const firstAvailable =
-    product.variants.find(
-      (variant) =>
-        variant.isActive &&
-        (variant.inventory?.available ?? 0) > 0 &&
-        variant.attributes.length === attributes.length,
-    ) ?? product.variants[0];
+  const firstAvailable = initialProductVariant(product.variants);
 
   const [selection, setSelection] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
@@ -76,7 +80,7 @@ export function PurchasePanel({ product }: { product: ProductDetailDTO }) {
 
   const selectedVariant = useMemo(() => {
     const valueIds = Object.values(selection);
-    if (valueIds.length === 0) return null;
+    if (valueIds.length === 0) return variantIndex.length === 1 ? variantIndex[0] : null;
     return findVariantBySelection(variantIndex, valueIds) ?? null;
   }, [variantIndex, selection]);
 
@@ -86,8 +90,39 @@ export function PurchasePanel({ product }: { product: ProductDetailDTO }) {
     Boolean(selectedVariant?.isActive) && (allowsBackorder || (available ?? 0) > 0);
 
   function select(attributeId: string, valueId: string) {
-    setSelection((current) => ({ ...current, [attributeId]: valueId }));
+    const next = { ...selection, [attributeId]: valueId };
+    const changedIndex = attributes.findIndex(
+      (attribute) => attribute.id === attributeId,
+    );
+    // Keep compatible choices, but clear later choices that no longer form a valid combination.
+    // Earlier fields remain changeable so disconnected combinations cannot trap the customer.
+    for (let index = changedIndex + 1; index < attributes.length; index++) {
+      const id = attributes[index].id;
+      if (next[id] && !optionVariants(index, next[id], next).length) delete next[id];
+    }
+    setSelection(next);
+    media?.selectAttribute(valueId, next);
     setQuantity(1);
+  }
+
+  function optionVariants(index: number, valueId: string, selected = selection) {
+    const constraints = attributes.slice(0, index + 1).map((attribute, position) => ({
+      id: attribute.id,
+      valueId: position === index ? valueId : selected[attribute.id],
+    }));
+    return product.variants.filter(
+      (variant) =>
+        variant.isActive &&
+        constraints.every(
+          (choice) =>
+            !choice.valueId ||
+            variant.attributes.some(
+              (attribute) =>
+                attribute.attributeId === choice.id &&
+                attribute.valueId === choice.valueId,
+            ),
+        ),
+    );
   }
 
   function handleAdd() {
@@ -110,6 +145,19 @@ export function PurchasePanel({ product }: { product: ProductDetailDTO }) {
 
   return (
     <div className="space-y-6">
+      {restockEnabled && selectedVariant && !canBuy ? (
+        <RestockSignup
+          key={selectedVariant.id}
+          variantId={selectedVariant.id}
+          label={
+            selectedVariant.attributes
+              .map((a) => `${a.attributeName}: ${a.value}`)
+              .join(" · ") ||
+            selectedVariant.name ||
+            selectedVariant.sku
+          }
+        />
+      ) : null}
       <div className="space-y-2">
         <Price
           value={selectedVariant?.price ?? product.basePrice}
@@ -119,7 +167,7 @@ export function PurchasePanel({ product }: { product: ProductDetailDTO }) {
         />
       </div>
 
-      {attributes.map((attribute) => (
+      {attributes.map((attribute, attributeIndex) => (
         <fieldset key={attribute.id} className="space-y-3">
           <legend className="text-sm font-medium">
             {attribute.name}
@@ -133,13 +181,29 @@ export function PurchasePanel({ product }: { product: ProductDetailDTO }) {
           <div className="flex flex-wrap gap-2">
             {attribute.values.map((value) => {
               const isSelected = selection[attribute.id] === value.id;
+              const matches = optionVariants(attributeIndex, value.id);
+              const exists = matches.length > 0;
+              const inStock = matches.some(
+                (variant) =>
+                  variant.inventory?.allowBackorder ||
+                  (variant.inventory?.available ?? 0) > 0,
+              );
+              const unavailable = !exists || !inStock;
               return (
                 <Button
                   key={value.id}
                   type="button"
                   variant={isSelected ? "default" : "outline"}
                   size="sm"
-                  className="min-h-11 min-w-11 rounded-none px-4"
+                  className={`min-h-11 min-w-11 rounded-none px-4 ${unavailable ? "line-through opacity-40" : ""}`}
+                  disabled={!exists || (!inStock && !restockEnabled)}
+                  title={
+                    !exists
+                      ? "Indisponível para esta combinação"
+                      : !inStock
+                        ? "Esgotado"
+                        : undefined
+                  }
                   aria-pressed={isSelected}
                   onClick={() => select(attribute.id, value.id)}
                 >

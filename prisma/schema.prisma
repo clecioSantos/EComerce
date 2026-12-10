@@ -22,6 +22,12 @@ enum Role {
 model Store {
   giftCardSettings GiftCardSettings?
   giftCards GiftCard[]
+  cashSessions CashSession[]
+  suppliers Supplier[]
+  receipts PurchaseReceipt[]
+  contacts CustomerContact[]
+  assistedSales AssistedSale[]
+  notificationSettings NotificationSettings?
   conditionalSettings ConditionalSettings?
   conditionalProfiles ConditionalCustomerProfile[]
   conditionalCases ConditionalCase[]
@@ -33,10 +39,12 @@ model Store {
   logoUrl String?
   primaryColor String @default("#202b35")
   accentColor String @default("#d7a66a")
+  installmentSettings Json?
   agentServiceId String? @unique // Binding to the independent WhatsApp agent service
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  categories Category[]
   products Product[]
   carts    Cart[]
   orders   Order[]
@@ -77,6 +85,10 @@ model AgentCheckoutSession {
 }
 
 model User {
+  contacts CustomerContact[]
+  assistedSales AssistedSale[]
+  restockSubscriptions RestockSubscription[]
+  returnsCreated ReturnCase[]
   legacyConditionalCustomer ConditionalCustomer?
   legacyConditionalAcceptances ConditionalTermAcceptance[]
   conditionalProfiles ConditionalCustomerProfile[]
@@ -85,6 +97,7 @@ model User {
   name          String?
   email         String    @unique
   emailVerified DateTime?
+  sessionVersion Int @default(0)
   passwordHash  String?
   image         String?
   phone         String?
@@ -205,6 +218,12 @@ model Brand {
 }
 
 model Category {
+  storeId     String @default("legacy-store")
+  store       Store @relation(fields: [storeId], references: [id])
+  weight      Decimal? @db.Decimal(10, 3)
+  height      Decimal? @db.Decimal(10, 2)
+  width       Decimal? @db.Decimal(10, 2)
+  length      Decimal? @db.Decimal(10, 2)
   id          String   @id @default(cuid())
   name        String
   slug        String   @unique
@@ -222,6 +241,7 @@ model Category {
   promotions Promotion[]
 
   @@index([parentId])
+  @@index([storeId])
   @@map("categories")
 }
 
@@ -280,6 +300,7 @@ model ProductAttributeValue {
   attribute        ProductAttribute          @relation(fields: [attributeId], references: [id], onDelete: Cascade)
   assignments      ProductAttributeAssignment[]
   variantAttributes ProductVariantAttribute[]
+  images            ProductImage[]
 
   @@unique([attributeId, slug])
   @@index([attributeId])
@@ -306,7 +327,7 @@ model ProductAttributeAssignment {
 }
 
 model Product {
-  conditionalEligible Boolean @default(false)
+  conditionalEligible Boolean @default(true)
   storeId          String        @default("legacy-store")
   store            Store         @relation(fields: [storeId], references: [id])
   id               String        @id @default(cuid())
@@ -351,6 +372,7 @@ model ProductImage {
   id        String   @id @default(cuid())
   productId String
   variantId String?
+  attributeValueId String?
   url       String
   alt       String?
   position  Int      @default(0)
@@ -359,13 +381,20 @@ model ProductImage {
 
   product Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
   variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  attributeValue ProductAttributeValue? @relation(fields: [attributeValueId], references: [id], onDelete: SetNull)
 
   @@index([productId])
   @@index([variantId])
+  @@index([attributeValueId])
   @@map("product_images")
 }
 
 model ProductVariant {
+  averageCost Decimal? @db.Decimal(12, 4)
+  receiptLines PurchaseReceiptLine[]
+  assistedSaleLines AssistedSaleLine[]
+  stockAlert StockAlert?
+  restockSubscriptions RestockSubscription[]
   conditionalItems ConditionalItem[]
   legacyConditionalStockHolds ConditionalStockHold[]
   id             String   @id @default(cuid())
@@ -508,6 +537,7 @@ enum CartStatus {
 }
 
 model Cart {
+  assistedSale AssistedSale?
   storeId      String     @default("legacy-store")
   store        Store      @relation(fields: [storeId], references: [id])
   id           String     @id @default(cuid())
@@ -579,10 +609,27 @@ enum PaymentMethod {
   OTHER
 }
 
+enum OrderSalesChannel {
+  ONLINE
+  IN_STORE
+}
+
 model Order {
   giftCard GiftCard? @relation("GiftCardPurchase")
   redeemedGiftCard GiftCard? @relation("GiftCardRedemption")
   giftCardDiscount Decimal @default(0) @db.Decimal(12, 2)
+  crmIndexedAt DateTime?
+  customerContactId String?
+  customerContact CustomerContact? @relation(fields: [customerContactId], references: [id], onDelete: SetNull)
+  cashEntries CashEntry[]
+  expenses OrderExpense[]
+  assistedSale AssistedSale?
+  @@index([customerContactId])
+  returnedTotal Decimal @default(0) @db.Decimal(12, 2)
+  refundPending Boolean @default(false)
+  returns ReturnCase[] @relation("SourceReturns")
+  exchangeFor ReturnCase? @relation("ReplacementOrder")
+  salesChannel      OrderSalesChannel @default(ONLINE)
   type OrderType @default(NORMAL)
   legacyConditionalPurchase ConditionalPurchase?
   conditionalCaseId String? @unique
@@ -596,12 +643,14 @@ model Order {
   status            OrderStatus   @default(PENDING)
   paymentStatus     PaymentStatus @default(PENDING)
   customerName      String
-  customerEmail     String
+  customerEmail     String?
   customerPhone     String?
   subtotal          Decimal       @db.Decimal(12, 2)
   discountTotal     Decimal       @default(0) @db.Decimal(12, 2)
   shippingTotal     Decimal       @default(0) @db.Decimal(12, 2)
   taxTotal          Decimal       @default(0) @db.Decimal(12, 2)
+  financingTotal    Decimal       @default(0) @db.Decimal(12, 2)
+  paymentTerms      Json?
   grandTotal        Decimal       @db.Decimal(12, 2)
   currency          String        @default("BRL")
   couponId          String?
@@ -610,7 +659,7 @@ model Order {
   requestHash       String?
   // Carrinho de origem: só é esvaziado quando o pagamento é confirmado (PAID).
   cartId            String?
-  shippingAddress   Json
+  shippingAddress   Json?
   billingAddress    Json?
   shippingProvider  String?
   shippingMethod    String?
@@ -638,6 +687,7 @@ model Order {
   @@index([cartId])
   @@map("orders")
   @@index([storeId])
+  @@index([storeId, salesChannel, createdAt])
 }
 
 // Gift cards are bearer instruments; only an authenticated administrator can redeem.
@@ -689,6 +739,8 @@ model GiftCard {
 }
 
 model OrderItem {
+  unitCost Decimal? @db.Decimal(12, 4)
+  returnLines ReturnLine[]
   legacyConditionalItem ConditionalPurchaseItem?
   id                 String   @id @default(cuid())
   orderId            String
@@ -724,7 +776,79 @@ enum PaymentTransactionType {
   CANCEL
 }
 
+enum ReturnKind {
+  RETURN
+  EXCHANGE
+}
+
+enum ReturnSettlementMethod {
+  MANUAL
+  GATEWAY
+}
+
+enum ReturnSettlementStatus {
+  PENDING
+  PROCESSING
+  SETTLED
+}
+
+enum ReturnDestination {
+  AVAILABLE
+  QUARANTINE
+}
+
+model ReturnCase {
+  cashEntries CashEntry[]
+  id String @id @default(cuid())
+  number String @unique
+  orderId String
+  replacementOrderId String? @unique
+  paymentId String?
+  actorUserId String?
+  kind ReturnKind
+  reason String
+  creditTotal Decimal @db.Decimal(12, 2)
+  extraRefundAmount Decimal @default(0) @db.Decimal(12, 2)
+  balance Decimal @db.Decimal(12, 2)
+  settlementMethod ReturnSettlementMethod
+  settlementStatus ReturnSettlementStatus @default(PENDING)
+  settlementNote String?
+  settledAt DateTime?
+  processingUntil DateTime?
+  providerRefundId String? @unique
+  idempotencyKey String @unique
+  requestHash String
+  createdAt DateTime @default(now())
+  order Order @relation("SourceReturns", fields: [orderId], references: [id], onDelete: Restrict)
+  replacementOrder Order? @relation("ReplacementOrder", fields: [replacementOrderId], references: [id], onDelete: Restrict)
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  lines ReturnLine[]
+  @@index([orderId, createdAt])
+  @@index([settlementStatus, createdAt])
+  @@index([paymentId])
+  @@index([actorUserId])
+  @@map("return_cases")
+}
+
+model ReturnLine {
+  approvedQuantity Int @default(0)
+  discardedQuantity Int @default(0)
+  id String @id @default(cuid())
+  returnCaseId String
+  orderItemId String
+  quantity Int
+  destination ReturnDestination
+  amount Decimal @db.Decimal(12, 2)
+  returnCase ReturnCase @relation(fields: [returnCaseId], references: [id], onDelete: Restrict)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  @@unique([returnCaseId, orderItemId])
+  @@index([orderItemId])
+  @@map("return_lines")
+}
+
 model Payment {
+  returnCases ReturnCase[]
   id                String        @id @default(cuid())
   orderId           String
   provider          String
@@ -1021,6 +1145,7 @@ model ConditionalCustomerProfile {
   store         Store     @relation(fields: [storeId], references: [id], onDelete: Restrict)
   user          User      @relation(fields: [userId], references: [id], onDelete: Restrict)
   eligibility   String    @default("NOT_REVIEWED")
+  useStoreLimits Boolean  @default(true)
   maxOpenAmount Decimal   @default(0) @db.Decimal(12, 2)
   maxOpenUnits  Int       @default(0)
   maxCaseAmount Decimal   @default(0) @db.Decimal(12, 2)
@@ -1439,4 +1564,290 @@ model AuditEvent {
   @@index([event])
   @@index([createdAt])
   @@map("audit_events")
+}
+
+enum MoneyMethod {
+  CASH
+  PIX
+  CARD
+  OTHER
+}
+
+enum CashEntryKind {
+  SALE
+  REFUND
+  EXCHANGE
+  DEPOSIT
+  WITHDRAWAL
+  EXPENSE
+}
+
+model CashSession {
+  id String @id @default(cuid())
+  storeId String @default("legacy-store")
+  openedBy String
+  closedBy String?
+  openedAt DateTime @default(now())
+  closedAt DateTime?
+  openingAmount Decimal @db.Decimal(12,2)
+  expectedClose Json?
+  countedClose Json?
+  variance Json?
+  notes String?
+  store Store @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  entries CashEntry[]
+  @@index([storeId, openedAt])
+  @@map("cash_sessions")
+}
+
+model CashEntry {
+  id String @id @default(cuid())
+  sessionId String
+  orderId String?
+  returnCaseId String?
+  actorUserId String
+  kind CashEntryKind
+  method MoneyMethod
+  amount Decimal @db.Decimal(12,2)
+  fee Decimal @default(0) @db.Decimal(12,2)
+  feeKnown Boolean @default(false)
+  note String
+  eventKey String @unique
+  createdAt DateTime @default(now())
+  session CashSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  order Order? @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  returnCase ReturnCase? @relation(fields: [returnCaseId], references: [id], onDelete: Restrict)
+  @@index([sessionId, createdAt])
+  @@index([orderId])
+  @@index([returnCaseId])
+  @@map("cash_entries")
+}
+
+model Supplier {
+  id String @id @default(cuid())
+  storeId String @default("legacy-store")
+  name String
+  document String?
+  email String?
+  phone String?
+  notes String?
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  store Store @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  receipts PurchaseReceipt[]
+  @@index([storeId, name])
+  @@map("suppliers")
+}
+
+model PurchaseReceipt {
+  id String @id @default(cuid())
+  number String @unique
+  storeId String @default("legacy-store")
+  supplierId String?
+  actorUserId String
+  invoice String?
+  freight Decimal @default(0) @db.Decimal(12,2)
+  total Decimal @db.Decimal(12,2)
+  receivedAt DateTime @default(now())
+  notes String?
+  idempotencyKey String @unique
+  requestHash String
+  store Store @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  supplier Supplier? @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  lines PurchaseReceiptLine[]
+  @@index([storeId, receivedAt])
+  @@index([supplierId])
+  @@map("purchase_receipts")
+}
+
+model PurchaseReceiptLine {
+  id String @id @default(cuid())
+  receiptId String
+  variantId String
+  quantity Int
+  unitCost Decimal? @db.Decimal(12,4)
+  freightShare Decimal @db.Decimal(12,2)
+  totalCost Decimal @db.Decimal(12,2)
+  previousCost Decimal? @db.Decimal(12,4)
+  averageCost Decimal? @db.Decimal(12,4)
+  receipt PurchaseReceipt @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  @@unique([receiptId, variantId])
+  @@index([variantId])
+  @@map("purchase_receipt_lines")
+}
+
+model CustomerContact {
+  id String @id @default(cuid())
+  storeId String @default("legacy-store")
+  userId String?
+  lookupKey String
+  name String
+  email String?
+  phone String?
+  preferences String @default("")
+  notes String @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  store Store @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  orders Order[]
+  @@unique([storeId, lookupKey])
+  @@index([storeId, email])
+  @@index([userId])
+  @@map("customer_contacts")
+}
+
+model OrderExpense {
+  id String @id @default(cuid())
+  orderId String
+  actorUserId String
+  kind String
+  amount Decimal @db.Decimal(12,2)
+  note String
+  eventKey String @unique
+  createdAt DateTime @default(now())
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  @@index([orderId])
+  @@map("order_expenses")
+}
+
+enum AssistedSaleStatus {
+  ACTIVE
+  CONVERTED
+  EXPIRED
+  CANCELED
+}
+
+model AssistedSale {
+  id String @id @default(cuid())
+  storeId String @default("legacy-store")
+  cartId String @unique
+  tokenHash String @unique
+  tokenCipher String
+  idempotencyKey String @unique
+  requestHash String
+  createdBy String
+  claimedById String?
+  convertedOrderId String? @unique
+  status AssistedSaleStatus @default(ACTIVE)
+  expiresAt DateTime
+  customerName String?
+  note String?
+  createdAt DateTime @default(now())
+  store Store @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  cart Cart @relation(fields: [cartId], references: [id], onDelete: Restrict)
+  claimedBy User? @relation(fields: [claimedById], references: [id], onDelete: Restrict)
+  convertedOrder Order? @relation(fields: [convertedOrderId], references: [id], onDelete: Restrict)
+  lines AssistedSaleLine[]
+  @@index([storeId, status, expiresAt])
+  @@index([claimedById])
+  @@map("assisted_sales")
+}
+
+model AssistedSaleLine {
+  id String @id @default(cuid())
+  assistedSaleId String
+  variantId String
+  quantity Int
+  sale AssistedSale @relation(fields: [assistedSaleId], references: [id], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  @@unique([assistedSaleId, variantId])
+  @@index([variantId])
+  @@map("assisted_sale_lines")
+}
+
+model StockAlert {
+  id String @id @default(cuid())
+  variantId String @unique
+  active Boolean @default(true)
+  available Int
+  threshold Int
+  acknowledgedAt DateTime?
+  acknowledgedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  @@index([active, updatedAt])
+  @@map("stock_alerts")
+}
+
+enum RestockSubscriptionStatus {
+  WAITING
+  QUEUED
+  NOTIFIED
+  CANCELED
+}
+
+enum NotificationChannel {
+  WHATSAPP
+}
+
+enum NotificationJobStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  UNKNOWN
+  CANCELED
+}
+
+model RestockSubscription {
+  id String @id @default(cuid())
+  userId String
+  variantId String
+  channel NotificationChannel
+  status RestockSubscriptionStatus @default(WAITING)
+  generation Int @default(1)
+  recipient String
+  unsubscribeHash String @unique
+  consentAt DateTime @default(now())
+  notifiedAt DateTime?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  jobs NotificationJob[]
+  @@unique([userId, variantId, channel])
+  @@index([variantId, status])
+  @@map("restock_subscriptions")
+}
+
+model NotificationJob {
+  id String @id @default(cuid())
+  subscriptionId String
+  generation Int
+  status NotificationJobStatus @default(PENDING)
+  payload Json
+  attempts Int @default(0)
+  firstAttemptAt DateTime?
+  nextAttemptAt DateTime @default(now())
+  lockedUntil DateTime?
+  providerId String?
+  attemptKey String?
+  error String?
+  sentAt DateTime?
+  createdAt DateTime @default(now())
+  subscription RestockSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  @@unique([subscriptionId, generation])
+  @@index([status, nextAttemptAt])
+  @@map("notification_jobs")
+}
+
+model NotificationSettings {
+  storeId String @id
+  whatsappEnabled Boolean @default(false)
+  whatsappPhoneId String @default("")
+  whatsappTemplate String @default("")
+  whatsappTemplateStatus String @default("UNCONFIGURED")
+  whatsappTemplateCheckedAt DateTime?
+  whatsappTemplateConnection String?
+  whatsappLanguage String @default("pt_BR")
+  whatsappApiVersion String @default("v27.0")
+  whatsappToken String?
+  whatsappAppSecret String?
+  whatsappVerifyToken String?
+  updatedAt DateTime @updatedAt
+  store Store @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  @@map("notification_settings")
 }

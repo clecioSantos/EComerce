@@ -1,9 +1,10 @@
 import "server-only";
+import { refreshStockSignals } from "@/modules/operations/stock-signals";
 import { createHash, randomUUID } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import {
-  buildShippingItems,
+  buildResolvedShippingItems,
   quoteShippingForItems,
   sumShippingItemsSubtotal,
 } from "@/modules/shipping/quote.service";
@@ -18,6 +19,7 @@ import {
   moneySum,
   overdue,
   profileSchema,
+  limitsShape,
   requestSchema,
   selectionSchema,
   settingsSchema,
@@ -172,8 +174,33 @@ export async function saveProfile(actor: Actor, input: unknown) {
       where: { storeId_userId: { storeId: STORE_ID, userId: data.userId } },
     });
     const { reason, ...values } = data;
+    const policy = await tx.conditionalSettings.findUnique({
+      where: { storeId: STORE_ID },
+    });
+    if (
+      values.eligibility === "ELIGIBLE" &&
+      (!policy ||
+        Object.keys(limitsShape).some(
+          (key) => Number(policy[key as keyof typeof limitsShape]) <= 0,
+        ))
+    ) {
+      throw new Error(
+        "Configure e habilite os limites do condicional na loja antes de autorizar clientes.",
+      );
+    }
+    const limits =
+      values.useStoreLimits && policy
+        ? {
+            maxOpenAmount: policy.maxOpenAmount,
+            maxOpenUnits: policy.maxOpenUnits,
+            maxCaseAmount: policy.maxCaseAmount,
+            maxCaseUnits: policy.maxCaseUnits,
+            maxOpenCases: policy.maxOpenCases,
+          }
+        : {};
     const fields = {
       ...values,
+      ...limits,
       eligibleUntil: values.eligibleUntil ? new Date(values.eligibleUntil) : null,
       reviewedBy: actor.id,
       reviewedAt: new Date(),
@@ -236,7 +263,7 @@ export async function quoteConditional(
     new Set(input.items.map((i) => i.variantId)).size !== input.items.length
   )
     throw new Error("Selecione variantes distintas e elegíveis.");
-  const items = buildShippingItems(
+  const items = await buildResolvedShippingItems(
     input.items.map((i) => {
       const v = variants.find((v) => v.id === i.variantId)!;
       return { ...i, variant: v, product: v.product };
@@ -467,6 +494,7 @@ async function move(
   const count = await tx.$executeRaw(sql);
   if (count !== 1) throw new Error("Saldo de estoque mudou. Revise as quantidades.");
   const inventory = await tx.inventory.findUniqueOrThrow({ where: { variantId } });
+  await refreshStockSignals(tx, [variantId]);
   await tx.inventoryMovement.create({
     data: {
       inventoryId: inventory.id,
