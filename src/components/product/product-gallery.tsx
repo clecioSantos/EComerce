@@ -1,5 +1,6 @@
 "use client";
 
+import { productImageFilename } from "@/lib/product-image-path";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, ZoomIn } from "lucide-react";
 import { useState } from "react";
@@ -66,6 +67,7 @@ export function ProductGallery({
           >
             <Image
               src={primary.url}
+              unoptimized={Boolean(productImageFilename(primary.url))}
               alt={primary.alt || title}
               fill
               sizes="(max-width: 1024px) 100vw, 50vw"
@@ -97,6 +99,7 @@ export function ProductGallery({
             <div className="bg-muted relative h-[65dvh]">
               <Image
                 src={primary.url}
+                unoptimized={Boolean(productImageFilename(primary.url))}
                 alt={primary.alt || title}
                 fill
                 sizes="90vw"
@@ -129,6 +132,7 @@ export function ProductGallery({
               >
                 <Image
                   src={image.url}
+                  unoptimized={Boolean(productImageFilename(image.url))}
                   alt=""
                   fill
                   sizes="80px"

@@ -34,15 +34,12 @@ export default async function CheckoutSuccessPage({
       <div className="rounded-lg border p-8">
         <h1 className="text-2xl font-bold tracking-tight">Pedido confirmado!</h1>
         <p className="text-muted-foreground mt-1 text-sm">
-          Obrigado pela compra. Seu pedido é o{" "}
-          <strong>{order.number}</strong>.
+          Obrigado pela compra. Seu pedido é o <strong>{order.number}</strong>.
         </p>
 
         <p className="mt-4">
           <span className="text-muted-foreground text-sm">Status: </span>
-          <strong className="text-sm">
-            {ORDER_STATUS_LABELS[order.status]}
-          </strong>
+          <strong className="text-sm">{ORDER_STATUS_LABELS[order.status]}</strong>
         </p>
 
         <Separator className="my-6" />
@@ -74,6 +71,12 @@ export default async function CheckoutSuccessPage({
             <span className="text-muted-foreground">Frete</span>
             <span>{formatCurrency(Number(order.shippingTotal))}</span>
           </div>
+          {Number(order.giftCardDiscount) > 0 ? (
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Cartão de presente</span>
+              <span>-{formatCurrency(Number(order.giftCardDiscount))}</span>
+            </div>
+          ) : null}
           <div className="flex justify-between text-base font-semibold">
             <span>Total</span>
             <span>{formatCurrency(Number(order.grandTotal))}</span>

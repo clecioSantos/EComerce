@@ -1,4 +1,10 @@
 import { z } from "zod";
+import { productImageFilename } from "@/lib/product-image-path";
+
+const imageUrlSchema = z.union([
+  z.url(),
+  z.string().refine((value) => productImageFilename(value) !== null, "Imagem inválida"),
+]);
 
 export const attributeTypeSchema = z.enum([
   "TEXT",
@@ -99,7 +105,7 @@ export const productVariantInputSchema = z
   );
 
 export const productImageSchema = z.object({
-  url: z.url(),
+  url: imageUrlSchema,
   alt: z.string().max(160).optional().nullable(),
   position: z.coerce.number().int().min(0).default(0),
   isPrimary: z.coerce.boolean().default(false),
@@ -156,7 +162,7 @@ export const updateProductSchema = z
     compareAtPrice: z.coerce.number().min(0).optional().nullable(),
     isFeatured: z.coerce.boolean().default(false),
     primaryImageUrl: z
-      .union([z.url(), z.literal("")])
+      .union([imageUrlSchema, z.literal("")])
       .optional()
       .nullable(),
     variants: z

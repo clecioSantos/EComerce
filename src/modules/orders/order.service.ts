@@ -22,6 +22,12 @@ import {
   markReservationReleased,
 } from "@/modules/inventory/reservation.service";
 import { multiplyMoney } from "@/modules/pricing/engine";
+import { isGiftCardOrder } from "@/modules/gift-cards/rules";
+import {
+  reserveGiftCard,
+  consumeGiftCard,
+  releaseGiftCard,
+} from "@/modules/gift-cards/redemption.service";
 import { consumeCoupon } from "@/modules/promotions/promotion.service";
 
 import { assertOrderTransition, generateOrderNumber } from "./order";
@@ -69,6 +75,7 @@ export interface CreateOrderInput {
   notes?: string | null;
   idempotencyKey?: string | null;
   requestHash?: string | null;
+  giftCard?: { token: string; discount: number } | null;
 }
 
 const PAID_LIKE_STATUSES: OrderStatus[] = ["PAID", "PROCESSING", "SHIPPED", "DELIVERED"];
@@ -100,6 +107,7 @@ export async function createOrder(input: CreateOrderInput) {
           shippingTotal: input.totals.shippingTotal,
           taxTotal: input.totals.taxTotal ?? 0,
           grandTotal: input.totals.grandTotal,
+          giftCardDiscount: input.giftCard?.discount ?? 0,
           currency: input.totals.currency,
           couponId: input.coupon?.id ?? null,
           couponCode: input.coupon?.code ?? null,
@@ -139,6 +147,7 @@ export async function createOrder(input: CreateOrderInput) {
       });
 
       // 2. Reservar estoque de forma atômica e registrar a reserva explícita.
+      if (input.giftCard) await reserveGiftCard(tx, input.giftCard.token, order.id);
       for (const line of input.lines) {
         await reserveStock(line.variantId, line.quantity, order.id, tx);
         await createReservation(tx, {
@@ -208,8 +217,12 @@ export async function consumeOrderReservations(
   orderId: string,
 ): Promise<void> {
   const requestId = await getRequestId();
-  const order = await tx.order.findUnique({ where: { id: orderId } });
+  let order = await tx.order.findUnique({ where: { id: orderId } });
   if (!order) throw new Error("Pedido não encontrado.");
+  if (Number(order.giftCardDiscount) > 0 || isGiftCardOrder(order.metadata)) {
+    await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} FOR UPDATE`;
+    order = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
+  }
   if (order.status === "PAID") return; // idempotente
   if (order.conditionalCaseId) {
     await settleConditionalOrder(tx, orderId, order.conditionalCaseId);
@@ -218,7 +231,21 @@ export async function consumeOrderReservations(
 
   assertOrderTransition(order.status, "PAID");
 
+  if (isGiftCardOrder(order.metadata)) {
+    await tx.giftCard.updateMany({
+      where: { orderId, status: "PENDING" },
+      data: { status: "ACTIVE", activatedAt: new Date() },
+    });
+    await tx.order.update({
+      where: { id: orderId },
+      data: { status: "PAID", paymentStatus: "PAID" },
+    });
+    return;
+  }
+
   const reservations = await listActiveReservationsForOrder(tx, orderId);
+  if (Number(order.giftCardDiscount) > 0)
+    await consumeGiftCard(tx, orderId, order.userId);
   for (const reservation of reservations) {
     await consumeStock(reservation.variantId, reservation.quantity, order.id, tx);
     await markReservationConsumed(tx, reservation.id);
@@ -259,11 +286,18 @@ export async function confirmOrderPayment(orderId: string) {
  */
 export async function cancelOrder(orderId: string) {
   return prisma.$transaction(async (tx) => {
-    const order = await tx.order.findUnique({
+    let order = await tx.order.findUnique({
       where: { id: orderId },
       include: { items: true },
     });
     if (!order) throw new Error("Pedido não encontrado.");
+    if (Number(order.giftCardDiscount) > 0 || isGiftCardOrder(order.metadata)) {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} FOR UPDATE`;
+      order = await tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: { items: true },
+      });
+    }
     if (order.status === "CANCELED") return order; // idempotente
     if (order.conditionalCaseId)
       throw new Error(
@@ -272,8 +306,20 @@ export async function cancelOrder(orderId: string) {
 
     assertOrderTransition(order.status, "CANCELED");
 
+    if (isGiftCardOrder(order.metadata)) {
+      if (order.paymentStatus === "PAID")
+        throw new Error("Use o reembolso para cancelar um cartão de presente pago.");
+      await tx.giftCard.updateMany({
+        where: { orderId, status: "PENDING" },
+        data: { status: "VOID" },
+      });
+      return tx.order.update({ where: { id: orderId }, data: { status: "CANCELED" } });
+    }
+
     const requestId = await getRequestId();
     const wasPaidLike = PAID_LIKE_STATUSES.includes(order.status);
+    if (Number(order.giftCardDiscount) > 0 && !wasPaidLike)
+      await releaseGiftCard(tx, orderId);
 
     if (!wasPaidLike) {
       const reservations = await listActiveReservationsForOrder(tx, order.id);
@@ -314,6 +360,11 @@ export async function cancelOrder(orderId: string) {
 export async function updateOrderStatus(orderId: string, status: OrderStatus) {
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) throw new Error("Pedido não encontrado.");
+  if (isGiftCardOrder(order.metadata) && status !== "CANCELED" && status !== "REFUNDED") {
+    throw new Error(
+      "O cartão de presente é liberado automaticamente após a confirmação do pagamento.",
+    );
+  }
   if (order.conditionalCaseId)
     throw new Error(
       "Atualize este acerto pelo módulo Condicionais; o pagamento é confirmado pelo provedor.",
@@ -328,6 +379,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus) {
 }
 
 const orderInclude = {
+  giftCard: true,
   items: true,
   payments: true,
   coupon: true,

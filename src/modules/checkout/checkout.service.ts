@@ -36,6 +36,8 @@ import { friendlyShippingMessage } from "@/modules/shipping/errors";
 import type { ShippingItem, ShippingOption } from "@/modules/shipping/types";
 
 import { computeRequestHash } from "./idempotency";
+import { checkoutGiftCard } from "@/modules/gift-cards/redemption.service";
+import { giftCardDeduction } from "@/modules/gift-cards/rules";
 
 export interface CheckoutContext {
   cartId: string;
@@ -258,6 +260,14 @@ export async function placeOrder(
   }));
 
   const selected = summary.selectedShipping;
+  const giftCard = input.giftCardCode
+    ? await checkoutGiftCard(input.giftCardCode, input.idempotencyKey)
+    : null;
+  const payable = giftCard
+    ? giftCardDeduction(summary.pricing.grandTotal, giftCard.amount)
+    : { discount: 0, total: summary.pricing.grandTotal };
+  if (giftCard && payable.discount <= 0)
+    throw new Error("Este pedido não tem valor a pagar com cartão de presente.");
 
   const requestHash = computeRequestHash({
     userId: userId ?? null,
@@ -270,12 +280,13 @@ export async function placeOrder(
     shippingOptionId: selected.id,
     paymentMethod: input.paymentMethod,
     couponCode: summary.coupon?.code ?? null,
+    giftCardCode: input.giftCardCode ?? null,
     items: orderLines.map((line) => ({
       variantId: line.variantId,
       quantity: line.quantity,
       unitPrice: line.unitPrice,
     })),
-    totals: { grandTotal: summary.pricing.grandTotal },
+    totals: { grandTotal: payable.total },
   });
 
   // Idempotência: se a chave já produziu um pedido, devolve-o sem repetir efeitos.
@@ -311,7 +322,7 @@ export async function placeOrder(
         summary.pricing.shippingCost - summary.pricing.shippingDiscount,
       ),
       taxTotal: 0,
-      grandTotal: summary.pricing.grandTotal,
+      grandTotal: payable.total,
       currency: context.cart.currency,
     },
     shipping: {
@@ -333,7 +344,18 @@ export async function placeOrder(
     notes: input.notes ?? null,
     idempotencyKey: input.idempotencyKey ?? null,
     requestHash,
+    giftCard: giftCard ? { token: giftCard.token, discount: payable.discount } : null,
   });
+
+  if (Number(order.grandTotal) === 0) {
+    await confirmOrderPayment(order.id);
+    return {
+      orderId: order.id,
+      orderNumber: order.number,
+      paymentStatus: "PAID",
+      payment: null,
+    };
+  }
 
   // Concorrência: se o pedido já tem pagamento (criado por uma requisição
   // concorrente com a mesma chave), não criamos outro.
@@ -353,7 +375,7 @@ export async function placeOrder(
 
   const { payment, intent } = await initiatePayment({
     orderId: order.id,
-    amount: summary.pricing.grandTotal,
+    amount: payable.total,
     currency: context.cart.currency,
     method: input.paymentMethod as PaymentMethodKind,
     customer: { name: customer.name, email: customer.email },

@@ -51,15 +51,22 @@ export default async function OrderDetailPage({
 
       <Separator className="my-6" />
 
+      {order.giftCard ? (
+        <Button
+          className="mb-6"
+          render={<Link href={`/cartao-presente/${order.giftCard.token}`} />}
+        >
+          Ver cartão de presente / baixar PDF
+        </Button>
+      ) : null}
+
       <ul className="space-y-4">
         {order.items.map((item) => (
           <li key={item.id} className="flex justify-between text-sm">
             <span>
               {item.quantity}× {item.productName}
               {item.variantName ? ` (${item.variantName})` : ""}
-              <span className="text-muted-foreground block text-xs">
-                SKU {item.sku}
-              </span>
+              <span className="text-muted-foreground block text-xs">SKU {item.sku}</span>
             </span>
             <span>{formatCurrency(Number(item.total))}</span>
           </li>
@@ -81,6 +88,12 @@ export default async function OrderDetailPage({
           <span className="text-muted-foreground">Frete</span>
           <span>{formatCurrency(Number(order.shippingTotal))}</span>
         </div>
+        {Number(order.giftCardDiscount) > 0 ? (
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Cartão de presente</span>
+            <span>-{formatCurrency(Number(order.giftCardDiscount))}</span>
+          </div>
+        ) : null}
         <div className="flex justify-between text-base font-semibold">
           <span>Total</span>
           <span>{formatCurrency(Number(order.grandTotal))}</span>

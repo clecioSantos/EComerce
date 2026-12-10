@@ -31,6 +31,8 @@ import type { CustomerAddressDTO } from "@/modules/customers/types";
 import type { PricingResult } from "@/modules/pricing/engine";
 import { isValidCep, onlyDigits } from "@/modules/shipping/schemas";
 import type { ShippingOption } from "@/modules/shipping/types";
+import { validateCheckoutGiftCardAction } from "@/modules/gift-cards/gift-card.actions";
+import { giftCardDeduction } from "@/modules/gift-cards/rules";
 
 /** Gera uma chave idempotente por tentativa de checkout. */
 function generateIdempotencyKey(): string {
@@ -121,6 +123,11 @@ export function CheckoutForm({
   const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
   const [coupon, setCoupon] = useState(couponCode ?? "");
+  const [giftCardCode, setGiftCardCode] = useState(searchParams.get("giftCard") ?? "");
+  const [giftCard, setGiftCard] = useState<{ token: string; amount: number } | null>(
+    null,
+  );
+  const [checkingGiftCard, setCheckingGiftCard] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<FormValues["paymentMethod"]>("PIX");
   const [options, setOptions] = useState<ShippingOption[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -173,7 +180,29 @@ export function CheckoutForm({
   const shippingCost = selectedOption?.price ?? 0;
   const shippingDiscount = pricing.freeShipping ? shippingCost : 0;
   const shippingToPay = shippingCost - shippingDiscount;
-  const grandTotal = pricing.grandTotal + shippingToPay;
+  const totalBeforeGiftCard = pricing.grandTotal + shippingToPay;
+  const giftCardPayment = giftCard
+    ? giftCardDeduction(totalBeforeGiftCard, giftCard.amount)
+    : { discount: 0, total: totalBeforeGiftCard };
+  const grandTotal = giftCardPayment.total;
+
+  async function applyGiftCard() {
+    setCheckingGiftCard(true);
+    try {
+      const result = await validateCheckoutGiftCardAction(giftCardCode);
+      if (result.ok && result.token && result.amount) {
+        setGiftCard({ token: result.token, amount: result.amount });
+        toast.success(
+          "Cartão de presente aplicado. A disponibilidade será confirmada ao finalizar.",
+        );
+      } else {
+        setGiftCard(null);
+        toast.error(result.error ?? "Não foi possível validar o cartão.");
+      }
+    } finally {
+      setCheckingGiftCard(false);
+    }
+  }
 
   function selectAddress(value: string) {
     setSelectedAddressId(value);
@@ -396,11 +425,14 @@ export function CheckoutForm({
       }
 
       const cardPayload =
-        paymentMethod === "CREDIT_CARD" && paymentProvider === "mercadopago"
+        grandTotal > 0 &&
+        paymentMethod === "CREDIT_CARD" &&
+        paymentProvider === "mercadopago"
           ? await buildCardPayload()
           : undefined;
       if (
         paymentMethod === "CREDIT_CARD" &&
+        grandTotal > 0 &&
         paymentProvider === "mercadopago" &&
         !cardPayload
       ) {
@@ -427,11 +459,15 @@ export function CheckoutForm({
         paymentMethod,
         card: cardPayload ?? null,
         couponCode: couponCode,
+        giftCardCode: giftCard?.token ?? null,
         notes: values.notes || null,
         idempotencyKey,
       };
 
-      console.info("[pagamento] enviando pedido ao servidor:", orderInput);
+      console.info("[pagamento] enviando pedido ao servidor:", {
+        ...orderInput,
+        giftCardCode: orderInput.giftCardCode ? "***" : null,
+      });
 
       const result = await placeOrderAction(orderInput);
       console.info("[pagamento] resposta do servidor:", result);
@@ -683,6 +719,11 @@ export function CheckoutForm({
 
         <section className="space-y-4">
           <h2 className="text-lg font-semibold">Pagamento</h2>
+          {grandTotal === 0 && giftCard ? (
+            <p className="bg-muted rounded-md p-3 text-sm">
+              O cartão de presente cobre o total. Nenhuma cobrança adicional será feita.
+            </p>
+          ) : null}
           <Select
             value={paymentMethod}
             onValueChange={(value) => {
@@ -707,7 +748,9 @@ export function CheckoutForm({
             </p>
           ) : null}
 
-          {paymentProvider === "mercadopago" && paymentMethod === "CREDIT_CARD" ? (
+          {grandTotal > 0 &&
+          paymentProvider === "mercadopago" &&
+          paymentMethod === "CREDIT_CARD" ? (
             <div className="space-y-3">
               {savedCards.length > 0 ? (
                 <div className="space-y-1">
@@ -908,6 +951,50 @@ export function CheckoutForm({
           </div>
         </section>
 
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Cartão de presente</h2>
+          <Label htmlFor="gift-card-code">Código ou link do cartão</Label>
+          <div className="flex gap-2">
+            <Input
+              id="gift-card-code"
+              value={giftCardCode}
+              onChange={(event) => {
+                setGiftCardCode(event.target.value);
+                setGiftCard(null);
+              }}
+              placeholder="Cole o código ou link do PDF"
+              autoComplete="off"
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={applyGiftCard}
+              disabled={checkingGiftCard || !giftCardCode.trim()}
+            >
+              {checkingGiftCard ? "Validando..." : "Aplicar"}
+            </Button>
+          </div>
+          <p className="text-muted-foreground text-xs">
+            Uso único no site ou na loja física. O valor não utilizado nesta compra não
+            gera saldo.
+          </p>
+          {giftCard ? (
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <span>Cartão de {formatCurrency(giftCard.amount / 100)} aplicado.</span>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setGiftCard(null);
+                  setGiftCardCode("");
+                }}
+              >
+                Remover
+              </Button>
+            </div>
+          ) : null}
+        </section>
+
         <section className="space-y-2">
           <Label htmlFor="notes">Observações</Label>
           <Textarea id="notes" {...register("notes")} />
@@ -966,6 +1053,12 @@ export function CheckoutForm({
           ) : null}
         </div>
         <Separator />
+        {giftCardPayment.discount > 0 ? (
+          <div className="flex justify-between text-sm">
+            <span>Cartão de presente</span>
+            <span>-{formatCurrency(giftCardPayment.discount)}</span>
+          </div>
+        ) : null}
         <div className="flex justify-between text-base font-semibold">
           <span>Total</span>
           <span>{formatCurrency(grandTotal)}</span>

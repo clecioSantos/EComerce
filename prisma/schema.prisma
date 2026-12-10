@@ -20,6 +20,8 @@ enum Role {
 }
 
 model Store {
+  giftCardSettings GiftCardSettings?
+  giftCards GiftCard[]
   conditionalSettings ConditionalSettings?
   conditionalProfiles ConditionalCustomerProfile[]
   conditionalCases ConditionalCase[]
@@ -578,6 +580,9 @@ enum PaymentMethod {
 }
 
 model Order {
+  giftCard GiftCard? @relation("GiftCardPurchase")
+  redeemedGiftCard GiftCard? @relation("GiftCardRedemption")
+  giftCardDiscount Decimal @default(0) @db.Decimal(12, 2)
   type OrderType @default(NORMAL)
   legacyConditionalPurchase ConditionalPurchase?
   conditionalCaseId String? @unique
@@ -633,6 +638,54 @@ model Order {
   @@index([cartId])
   @@map("orders")
   @@index([storeId])
+}
+
+// Gift cards are bearer instruments; only an authenticated administrator can redeem.
+enum GiftCardStatus {
+  PENDING
+  ACTIVE
+  RESERVED
+  USED
+  VOID
+}
+
+model GiftCardSettings {
+  storeId String @id
+  store Store @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  enabled Boolean @default(false)
+  amounts Int[] @default([5000, 10000, 20000])
+  allowCustomAmount Boolean @default(false)
+  minAmount Int @default(1000)
+  maxAmount Int @default(500000)
+  updatedAt DateTime @updatedAt
+
+  @@map("gift_card_settings")
+}
+
+model GiftCard {
+  id String @id @default(cuid())
+  storeId String
+  store Store @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  token String @unique
+  issueKey String @unique
+  amount Int
+  status GiftCardStatus @default(PENDING)
+  orderId String? @unique
+  order Order? @relation("GiftCardPurchase", fields: [orderId], references: [id], onDelete: Restrict)
+  redemptionOrderId String? @unique
+  redemptionOrder Order? @relation("GiftCardRedemption", fields: [redemptionOrderId], references: [id], onDelete: Restrict)
+  buyerId String?
+  issuedById String?
+  paymentReference String?
+  activatedAt DateTime?
+  usedAt DateTime?
+  usedById String?
+  usedChannel String?
+  createdAt DateTime @default(now())
+
+  @@index([storeId, createdAt])
+  @@index([buyerId])
+  @@map("gift_cards")
 }
 
 model OrderItem {

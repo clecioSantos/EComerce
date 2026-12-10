@@ -11,6 +11,8 @@ import { restockStock } from "@/modules/inventory/inventory.service";
 import { closeIfResolved } from "@/modules/conditional/service";
 import { consumeOrderReservations } from "@/modules/orders/order.service";
 import { validateOrderTransition } from "@/modules/orders/order";
+import { isGiftCardOrder } from "@/modules/gift-cards/rules";
+import { releaseGiftCard } from "@/modules/gift-cards/redemption.service";
 
 import { resolveExternalEventId } from "./events";
 import { getPaymentProvider } from "./registry";
@@ -249,6 +251,19 @@ export async function refundPayment(params: {
   assertPaymentTransition(payment.status, "REFUNDED");
 
   const provider = getPaymentProvider(payment.provider);
+  if (isGiftCardOrder(order.metadata)) {
+    if (params.amount != null && params.amount !== Number(payment.amount))
+      throw new Error("O cartão de presente exige reembolso integral.");
+    // Revoke before contacting the provider so a refund cannot race redemption.
+    const revoked = await prisma.giftCard.updateMany({
+      where: { orderId: order.id, status: { in: ["PENDING", "ACTIVE"] }, usedAt: null },
+      data: { status: "VOID" },
+    });
+    if (revoked.count !== 1)
+      throw new Error(
+        "Cartão já utilizado ou bloqueado. Revise a situação antes de reembolsar.",
+      );
+  }
   const providerRefund = await provider.refund({
     providerPaymentId: payment.providerPaymentId,
     amount: params.amount,
@@ -273,7 +288,9 @@ export async function refundPayment(params: {
       },
     });
 
-    for (const item of order.conditionalCaseId ? [] : order.items) {
+    for (const item of order.conditionalCaseId || isGiftCardOrder(order.metadata)
+      ? []
+      : order.items) {
       if (!item.variantId) {
         throw new Error(
           `Item ${item.sku} sem variante vinculada; não é possível restaurar estoque.`,
@@ -425,6 +442,22 @@ export async function applyPaymentStatus(
         where: { id: payment.orderId },
       });
       if (order) {
+        if (
+          Number(order.giftCardDiscount) > 0 &&
+          order.status === "PENDING" &&
+          ["FAILED", "CANCELED"].includes(status)
+        ) {
+          await releaseGiftCard(tx, order.id);
+        }
+        if (
+          isGiftCardOrder(order.metadata) &&
+          ["REFUNDED", "CANCELED", "FAILED"].includes(status)
+        ) {
+          await tx.giftCard.updateMany({
+            where: { orderId: order.id, status: { in: ["PENDING", "ACTIVE"] } },
+            data: { status: "VOID" },
+          });
+        }
         if (status === "PAID") {
           if (order.status === "PENDING") {
             // Consome as reservas e marca o pedido como PAID.

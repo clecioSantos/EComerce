@@ -195,6 +195,12 @@ export default async function AdminOrderDetailPage({
           <span>{formatCurrency(Number(order.shippingTotal), order.currency)}</span>
         </div>
         <Separator className="my-1" />
+        {Number(order.giftCardDiscount) > 0 ? (
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Cartão de presente</span>
+            <span>-{formatCurrency(Number(order.giftCardDiscount))}</span>
+          </div>
+        ) : null}
         <div className="flex justify-between text-base font-semibold">
           <span>Total</span>
           <span>{formatCurrency(Number(order.grandTotal), order.currency)}</span>

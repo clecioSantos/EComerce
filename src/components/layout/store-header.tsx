@@ -6,6 +6,15 @@ import { MobileMenu, type NavCategory } from "@/components/layout/mobile-menu";
 import { SearchBar } from "@/components/layout/search-bar";
 import { UserMenu, type HeaderUser } from "@/components/layout/user-menu";
 import { getCategoryTree } from "@/modules/categories/category.service";
+import type { CategoryNode } from "@/modules/categories/tree";
+
+function toNavCategory(node: CategoryNode): NavCategory {
+  return {
+    name: node.category.name,
+    slug: node.category.slug,
+    children: node.children.map(toNavCategory),
+  };
+}
 
 export async function StoreHeader({
   cartCount,
@@ -17,14 +26,7 @@ export async function StoreHeader({
   appearance: AppearanceInput;
 }) {
   const tree = await getCategoryTree();
-  const categories: NavCategory[] = tree.map((node) => ({
-    name: node.category.name,
-    slug: node.category.slug,
-    children: node.children.map((child) => ({
-      name: child.category.name,
-      slug: child.category.slug,
-    })),
-  }));
+  const categories = tree.map(toNavCategory);
 
   return (
     <header className="bg-background/95 supports-[backdrop-filter]:bg-background/90 sticky top-0 z-40 w-full border-b shadow-sm backdrop-blur">
@@ -77,6 +79,12 @@ export async function StoreHeader({
               {category.name}
             </Link>
           ))}
+          <Link
+            href="/cartoes-presente"
+            className="text-foreground/75 hover:text-primary py-3 text-sm font-medium whitespace-nowrap"
+          >
+            Cartão de presente
+          </Link>
         </nav>
       </div>
       <div className="px-4 pb-3 md:hidden">

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { ProductImageInput } from "./product-image-input";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,7 +66,7 @@ export function ProductForm({
   const [status, setStatus] = useState("ACTIVE");
   const [categoryId, setCategoryId] = useState<string>("none");
   const [description, setDescription] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [descriptionSelection, setDescriptionSelection] = useState<
@@ -163,56 +164,57 @@ export function ProductForm({
     }
 
     const slug = slugify(name);
-    const image =
-      imageUrl.trim().length > 0
-        ? imageUrl.trim()
-        : `https://picsum.photos/seed/${slug || "produto"}/800/800`;
-
     startTransition(async () => {
-      const result = await createProductAction({
-        name,
-        slug,
-        description: description || null,
-        shortDescription: description.slice(0, 120) || null,
-        status: status as "DRAFT" | "ACTIVE" | "ARCHIVED",
-        productTypeId,
-        categoryId: categoryId === "none" ? null : categoryId,
-        brandId: null,
-        basePrice: parseDecimalInput(basePrice) ?? 0,
-        compareAtPrice: parseDecimalInput(compareAtPrice),
-        currency: "BRL",
-        isFeatured: false,
-        metadata: null,
-        images: [
-          { url: image, alt: name, position: 0, isPrimary: true, variantSku: null },
-        ],
-        assignments: Object.entries(descriptionSelection).map(
-          ([attributeId, attributeValueId]) => ({
-            attributeId,
-            attributeValueId,
-            value: null,
-          }),
-        ),
-        variants: variants.map((variant, index) => ({
-          sku: variant.sku,
-          name: null,
-          price: parseDecimalInput(variant.price) ?? 0,
-          compareAtPrice: null,
-          weight: parseDecimalInput(variant.weight),
-          width: parseDecimalInput(variant.width),
-          height: parseDecimalInput(variant.height),
-          length: parseDecimalInput(variant.length),
-          barcode: null,
-          position: index,
-          isActive: true,
-          attributeValueIds: variant.attributeValueIds,
-          inventory: {
-            quantityOnHand: Number(variant.stock) || 0,
-            reorderLevel: 0,
-            allowBackorder: false,
-          },
-        })),
-      });
+      const imageData = new FormData();
+      if (imageFile) imageData.set("image", imageFile);
+      const result = await createProductAction(
+        {
+          name,
+          slug,
+          description: description || null,
+          shortDescription: description.slice(0, 120) || null,
+          status: status as "DRAFT" | "ACTIVE" | "ARCHIVED",
+          productTypeId,
+          categoryId: categoryId === "none" ? null : categoryId,
+          brandId: null,
+          basePrice: parseDecimalInput(basePrice) ?? 0,
+          compareAtPrice: parseDecimalInput(compareAtPrice),
+          currency: "BRL",
+          isFeatured: false,
+          metadata: null,
+          images: [],
+          assignments: Object.entries(descriptionSelection).map(
+            ([attributeId, attributeValueId]) => ({
+              attributeId,
+              attributeValueId,
+              value: null,
+            }),
+          ),
+          variants: variants.map((variant, index) => ({
+            sku: variant.sku,
+            name: null,
+            price: parseDecimalInput(variant.price) ?? 0,
+            compareAtPrice: null,
+            weight: parseDecimalInput(variant.weight),
+            width: parseDecimalInput(variant.width),
+            height: parseDecimalInput(variant.height),
+            length: parseDecimalInput(variant.length),
+            barcode: null,
+            position: index,
+            isActive: true,
+            attributeValueIds: variant.attributeValueIds,
+            inventory: {
+              quantityOnHand: Number(variant.stock) || 0,
+              reorderLevel: 0,
+              allowBackorder: false,
+            },
+          })),
+        },
+        imageData,
+      ).catch(() => ({
+        ok: false,
+        error: "Não foi possível salvar. Verifique a conexão e tente novamente.",
+      }));
 
       if (result.ok) {
         toast.success("Produto criado.");
@@ -332,12 +334,11 @@ export function ProductForm({
           </div>
 
           <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="imageUrl">Imagem (URL)</Label>
-            <Input
-              id="imageUrl"
-              value={imageUrl}
-              onChange={(event) => setImageUrl(event.target.value)}
-              placeholder="https://..."
+            <ProductImageInput
+              currentUrl=""
+              file={imageFile}
+              onChange={setImageFile}
+              disabled={pending}
             />
           </div>
 

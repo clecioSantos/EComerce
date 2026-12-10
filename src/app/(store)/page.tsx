@@ -1,3 +1,4 @@
+import { productImageFilename } from "@/lib/product-image-path";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -71,6 +72,7 @@ export default async function HomePage() {
           >
             <Image
               src={hero.image}
+              unoptimized={Boolean(productImageFilename(hero.image))}
               alt={hero.name}
               fill
               sizes="(max-width: 768px) 100vw, 50vw"
@@ -120,6 +122,7 @@ export default async function HomePage() {
                   {image ? (
                     <Image
                       src={image}
+                      unoptimized={Boolean(productImageFilename(image))}
                       alt={`Explore ${category.name}`}
                       fill
                       sizes="(max-width: 768px) 50vw, 25vw"

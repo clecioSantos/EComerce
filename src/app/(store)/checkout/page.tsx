@@ -17,6 +17,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Checkout",
+  referrer: "no-referrer",
   robots: { index: false, follow: false },
 };
 

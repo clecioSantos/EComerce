@@ -5,6 +5,8 @@ import { z } from "zod";
 
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { requireAdmin } from "@/lib/auth/dal";
+import { saveProductImage } from "@/lib/product-image-storage";
+import { safelyDeleteUnusedProductImages } from "@/modules/products/product-image.service";
 import {
   createAttribute,
   createProductType,
@@ -59,16 +61,33 @@ async function guard(): Promise<string | null> {
 
 export async function createProductAction(
   input: CreateProductInput,
+  imageData?: FormData,
 ): Promise<AdminActionResult> {
   const denied = await guard();
   if (denied) return { ok: false, error: denied };
+  let uploaded: string | undefined;
   try {
     const parsed = createProductSchema.parse(input);
+    const file = imageData?.get("image");
+    if (file instanceof File) {
+      uploaded = await saveProductImage(file);
+      parsed.images = [
+        {
+          url: uploaded,
+          alt: parsed.name,
+          position: 0,
+          isPrimary: true,
+          variantSku: null,
+        },
+      ];
+    }
     const product = await createProduct(parsed);
+    uploaded = undefined;
     revalidatePath("/admin/produtos");
     revalidatePath("/produtos");
     return { ok: true, id: product.id };
   } catch (error) {
+    if (uploaded) await safelyDeleteUnusedProductImages([uploaded]);
     return {
       ok: false,
       error: error instanceof Error ? error.message : "Erro ao criar produto.",
@@ -92,16 +111,27 @@ export async function toggleProductStatusAction(
   }
 }
 
-export async function updateProductAction(input: unknown): Promise<AdminActionResult> {
+export async function updateProductAction(
+  input: unknown,
+  imageData?: FormData,
+): Promise<AdminActionResult> {
   const denied = await guard();
   if (denied) return { ok: false, error: denied };
+  let uploaded: string | undefined;
   try {
     const parsed = updateProductSchema.parse(input);
+    const file = imageData?.get("image");
+    if (file instanceof File) {
+      uploaded = await saveProductImage(file);
+      parsed.primaryImageUrl = uploaded;
+    }
     await updateProduct(parsed);
+    uploaded = undefined;
     revalidatePath("/admin/produtos");
     revalidatePath("/produtos");
     return { ok: true, id: parsed.id };
   } catch (error) {
+    if (uploaded) await safelyDeleteUnusedProductImages([uploaded]);
     return {
       ok: false,
       error: error instanceof Error ? error.message : "Erro ao atualizar produto.",

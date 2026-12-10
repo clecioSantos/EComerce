@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { ProductImageInput } from "./product-image-input";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -73,6 +74,7 @@ export function ProductEditForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [form, setForm] = useState({
     name: product.name,
     status: product.status as string,
@@ -106,33 +108,41 @@ export function ProductEditForm({
     }
 
     startTransition(async () => {
-      const result = await updateProductAction({
-        id: product.id,
-        name: form.name.trim(),
-        slug: slugify(form.name),
-        description: form.description || null,
-        shortDescription: form.shortDescription || null,
-        status: form.status,
-        categoryId: form.categoryId === "none" ? null : form.categoryId,
-        brandId: product.brandId,
-        basePrice: Number(form.basePrice) || 0,
-        compareAtPrice: parseDecimalInput(form.compareAtPrice),
-        isFeatured: form.isFeatured,
-        primaryImageUrl: form.imageUrl.trim(),
-        variants: variants.map((variant) => ({
-          id: variant.id,
-          sku: variant.sku.trim(),
-          name: null,
-          price: parseDecimalInput(variant.price),
-          compareAtPrice: parseDecimalInput(variant.compareAtPrice),
-          weight: parseDecimalInput(variant.weight),
-          width: parseDecimalInput(variant.width),
-          height: parseDecimalInput(variant.height),
-          length: parseDecimalInput(variant.length),
-          barcode: variant.barcode.trim() || null,
-          isActive: variant.isActive,
-        })),
-      });
+      const imageData = new FormData();
+      if (imageFile) imageData.set("image", imageFile);
+      const result = await updateProductAction(
+        {
+          id: product.id,
+          name: form.name.trim(),
+          slug: slugify(form.name),
+          description: form.description || null,
+          shortDescription: form.shortDescription || null,
+          status: form.status,
+          categoryId: form.categoryId === "none" ? null : form.categoryId,
+          brandId: product.brandId,
+          basePrice: Number(form.basePrice) || 0,
+          compareAtPrice: parseDecimalInput(form.compareAtPrice),
+          isFeatured: form.isFeatured,
+          primaryImageUrl: form.imageUrl.trim(),
+          variants: variants.map((variant) => ({
+            id: variant.id,
+            sku: variant.sku.trim(),
+            name: null,
+            price: parseDecimalInput(variant.price),
+            compareAtPrice: parseDecimalInput(variant.compareAtPrice),
+            weight: parseDecimalInput(variant.weight),
+            width: parseDecimalInput(variant.width),
+            height: parseDecimalInput(variant.height),
+            length: parseDecimalInput(variant.length),
+            barcode: variant.barcode.trim() || null,
+            isActive: variant.isActive,
+          })),
+        },
+        imageData,
+      ).catch(() => ({
+        ok: false,
+        error: "Não foi possível salvar. Verifique a conexão e tente novamente.",
+      }));
 
       if (result.ok) {
         toast.success("Produto atualizado.");
@@ -235,12 +245,14 @@ export function ProductEditForm({
           </div>
 
           <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="imageUrl">Imagem principal (URL)</Label>
-            <Input
-              id="imageUrl"
-              value={form.imageUrl}
-              onChange={(event) => update({ imageUrl: event.target.value })}
-              placeholder="https://..."
+            <ProductImageInput
+              currentUrl={form.imageUrl}
+              file={imageFile}
+              disabled={pending}
+              onChange={(file, remove) => {
+                setImageFile(file);
+                if (remove) update({ imageUrl: "" });
+              }}
             />
           </div>
 

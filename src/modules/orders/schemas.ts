@@ -57,6 +57,11 @@ export const checkoutOrderSchema = z.object({
     .optional()
     .nullable(),
   couponCode: z.string().max(40).optional().nullable(),
+  giftCardCode: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional()
+    .nullable(),
   notes: z.string().max(500).optional().nullable(),
   idempotencyKey: z.string().min(8).max(120).optional().nullable(),
 });

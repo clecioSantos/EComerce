@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { logEvent } from "@/lib/logger";
 import { getRequestId } from "@/lib/request-context";
 import { validateOrderTransition } from "@/modules/orders/order";
+import { releaseGiftCard } from "@/modules/gift-cards/redemption.service";
 
 import { releaseStock } from "./inventory.service";
 import {
@@ -65,6 +66,18 @@ export async function expireOverdueReservations(
     if (!order || order.status !== "PENDING") continue;
 
     if (validateOrderTransition(order.status, "EXPIRED").valid) {
+      if (Number(order.giftCardDiscount) > 0) {
+        const didExpire = await prisma.$transaction(async (tx) => {
+          const expired = await tx.order.updateMany({
+            where: { id: orderId, status: "PENDING" },
+            data: { status: "EXPIRED" },
+          });
+          if (expired.count) await releaseGiftCard(tx, orderId);
+          return expired.count > 0;
+        });
+        if (didExpire) expiredOrders += 1;
+        continue;
+      }
       await prisma.order.update({
         where: { id: orderId },
         data: { status: "EXPIRED" },

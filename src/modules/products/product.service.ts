@@ -4,6 +4,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { ProductStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db/prisma";
 import { slugify } from "@/lib/slug";
+import { safelyDeleteUnusedProductImages } from "./product-image.service";
 
 import type {
   CreateProductInput,
@@ -434,7 +435,11 @@ export async function updateProduct(input: UpdateProductInput) {
       ? input.primaryImageUrl
       : null;
 
-  return prisma.$transaction(async (tx) => {
+  const { product, removedImages } = await prisma.$transaction(async (tx) => {
+    const removedImages = await tx.productImage.findMany({
+      where: { productId: input.id, variantId: null },
+      select: { url: true },
+    });
     const product = await tx.product.update({
       where: { id: input.id },
       data: {
@@ -485,8 +490,10 @@ export async function updateProduct(input: UpdateProductInput) {
       });
     }
 
-    return product;
+    return { product, removedImages };
   });
+  await safelyDeleteUnusedProductImages(removedImages.map((image) => image.url));
+  return product;
 }
 
 export async function getProductBySlug(slug: string): Promise<ProductDetailDTO | null> {
@@ -579,7 +586,13 @@ export async function deleteProduct(id: string) {
     );
   }
 
-  return prisma.product.delete({ where: { id } });
+  const images = await prisma.productImage.findMany({
+    where: { productId: id },
+    select: { url: true },
+  });
+  const product = await prisma.product.delete({ where: { id } });
+  await safelyDeleteUnusedProductImages(images.map((image) => image.url));
+  return product;
 }
 
 export async function countProducts(status: ProductStatus = "ACTIVE") {

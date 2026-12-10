@@ -1,0 +1,157 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CheckoutOrderInput } from "@/modules/orders/schemas";
+
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  confirm: vi.fn(),
+  cancel: vi.fn(),
+  initiate: vi.fn(),
+  gift: vi.fn(),
+  existingOrder: vi.fn(),
+  existingPayment: vi.fn(),
+}));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
+vi.mock("@/lib/db/prisma", () => ({
+  prisma: {
+    order: { findUnique: mocks.existingOrder },
+    payment: { findFirst: mocks.existingPayment },
+  },
+}));
+vi.mock("@/modules/orders/order.service", () => ({
+  createOrder: mocks.create,
+  confirmOrderPayment: mocks.confirm,
+  cancelOrder: mocks.cancel,
+}));
+vi.mock("@/modules/payments/payment.service", () => ({
+  initiatePayment: mocks.initiate,
+  getLatestPaymentIntent: vi.fn(),
+}));
+vi.mock("@/modules/gift-cards/redemption.service", () => ({
+  checkoutGiftCard: mocks.gift,
+}));
+vi.mock("@/modules/promotions/promotion.service", () => ({
+  getActivePromotionRules: async () => [],
+  toCouponRule: vi.fn(),
+  validateCouponForCart: vi.fn(),
+}));
+vi.mock("@/modules/shipping/quote.service", () => ({
+  buildShippingItems: () => [],
+  quoteShippingForItems: async () => [
+    { id: "fixed", provider: "fixed", label: "Entrega", price: 10 },
+  ],
+}));
+vi.mock("@/modules/cart/cart.service", () => ({
+  getActiveCart: async () => ({
+    id: "cart",
+    items: [
+      {
+        id: "line",
+        productId: "product",
+        quantity: 1,
+        variant: { price: 100 },
+        product: { basePrice: 100, categoryId: null },
+      },
+    ],
+  }),
+  mapCart: () => ({
+    currency: "BRL",
+    subtotal: 100,
+    items: [
+      {
+        id: "line",
+        productId: "product",
+        variantId: "variant",
+        productName: "Produto",
+        sku: "SKU",
+        unitPrice: 100,
+        quantity: 1,
+        attributes: [],
+        image: null,
+      },
+    ],
+  }),
+}));
+import { placeOrder } from "@/modules/checkout/checkout.service";
+
+const token = "d".repeat(64);
+const input: CheckoutOrderInput = {
+  customer: { name: "Maria", email: "maria@example.com" },
+  shippingAddress: {
+    recipient: "Maria",
+    line1: "Rua A, 10",
+    city: "São Paulo",
+    state: "SP",
+    postalCode: "01001000",
+    country: "BR",
+  },
+  shippingOptionId: "fixed",
+  paymentMethod: "PIX",
+  giftCardCode: token,
+  idempotencyKey: "checkout-attempt",
+};
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.existingOrder.mockResolvedValue(null);
+  mocks.cancel.mockResolvedValue({ id: "order", status: "CANCELED" });
+  mocks.existingPayment.mockResolvedValue(null);
+  mocks.gift.mockResolvedValue({ token, amount: 5000 });
+  mocks.create.mockImplementation(async (data) => ({
+    id: "order",
+    number: "ORDER",
+    grandTotal: data.totals.grandTotal,
+  }));
+  mocks.initiate.mockImplementation(async (data) => ({
+    payment: { id: "payment" },
+    intent: {
+      providerPaymentId: "provider-payment",
+      status: "PENDING",
+      method: "PIX",
+      amount: data.amount,
+    },
+  }));
+});
+
+describe("checkout gift card settlement", () => {
+  it("charges only the remainder after products and shipping, and reserves the card", async () => {
+    await placeOrder(null, input);
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        totals: expect.objectContaining({
+          subtotal: 100,
+          shippingTotal: 10,
+          grandTotal: 60,
+        }),
+        giftCard: { token, discount: 50 },
+      }),
+    );
+    expect(mocks.initiate).toHaveBeenCalledWith(expect.objectContaining({ amount: 60 }));
+    expect(mocks.confirm).not.toHaveBeenCalled();
+  });
+  it("completes a fully covered order without creating a zero-value payment", async () => {
+    mocks.gift.mockResolvedValue({ token, amount: 20000 });
+    const result = await placeOrder(null, input);
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        totals: expect.objectContaining({ grandTotal: 0 }),
+        giftCard: { token, discount: 110 },
+      }),
+    );
+    expect(mocks.initiate).not.toHaveBeenCalled();
+    expect(mocks.confirm).toHaveBeenCalledExactlyOnceWith("order");
+    expect(result).toMatchObject({ paymentStatus: "PAID", payment: null });
+  });
+  it("rejects an invalid gift before creating any order or charging money", async () => {
+    mocks.gift.mockRejectedValue(new Error("Já utilizado"));
+    await expect(placeOrder(null, input)).rejects.toThrow("Já utilizado");
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.initiate).not.toHaveBeenCalled();
+  });
+  it("cancels the pending order and releases its reservation on payment creation failure", async () => {
+    mocks.initiate.mockRejectedValue(new Error("Provider unavailable"));
+    await expect(placeOrder(null, input)).rejects.toThrow("Provider unavailable");
+    expect(mocks.cancel).toHaveBeenCalledExactlyOnceWith("order");
+    expect(mocks.confirm).not.toHaveBeenCalled();
+  });
+});

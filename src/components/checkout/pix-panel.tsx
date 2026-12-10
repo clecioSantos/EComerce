@@ -13,6 +13,7 @@ interface PixPanelProps {
   qrCodeBase64: string | null;
   ticketUrl: string | null;
   expiresAt: string | null;
+  successUrl?: string;
 }
 
 /**
@@ -26,6 +27,7 @@ export function PixPanel({
   qrCodeBase64,
   ticketUrl,
   expiresAt,
+  successUrl,
 }: PixPanelProps) {
   const router = useRouter();
   const [status, setStatus] = useState<string>("PENDING");
@@ -47,13 +49,13 @@ export function PixPanel({
       if (data.status === "PAID" && !confirmed.current) {
         confirmed.current = true;
         toast.success("Pagamento confirmado!");
-        router.push(`/checkout/sucesso?orderId=${orderId}`);
+        router.push(successUrl ?? `/checkout/sucesso?orderId=${orderId}`);
         router.refresh();
       }
     } catch {
       // Silencioso: nova tentativa no próximo ciclo.
     }
-  }, [orderId, router]);
+  }, [orderId, router, successUrl]);
 
   useEffect(() => {
     if (status === "PAID") return;
