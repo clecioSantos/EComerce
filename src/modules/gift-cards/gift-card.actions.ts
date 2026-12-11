@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redeemGiftCard, saveGiftCardSettings } from "./gift-card.service";
-import { purchaseGiftCard } from "./purchase.service";
+import { addGiftCardToCart } from "./purchase.service";
 import { checkoutGiftCard } from "./redemption.service";
 import { normalizeGiftCardCode } from "./rules";
 
@@ -21,14 +21,16 @@ export async function validateCheckoutGiftCardAction(value: string) {
 
 export async function purchaseGiftCardAction(input: unknown) {
   try {
-    const result = await purchaseGiftCard(input);
-    revalidatePath("/conta/pedidos");
-    return { ok: true, token: result.token };
+    await addGiftCardToCart(input);
+    revalidatePath("/carrinho");
+    revalidatePath("/checkout");
+    revalidatePath("/", "layout");
+    return { ok: true };
   } catch {
     return {
       ok: false,
       error:
-        "Não foi possível iniciar o pagamento. Confira o valor e tente novamente; a mesma tentativa será recuperada sem duplicar a cobrança.",
+        "Não foi possível adicionar o cartão. Confira se a venda está habilitada e se o valor é permitido.",
     };
   }
 }
@@ -38,6 +40,7 @@ export async function saveGiftCardSettingsAction(input: unknown) {
     await saveGiftCardSettings(input);
     revalidatePath("/admin/cartoes-presente");
     revalidatePath("/cartoes-presente");
+    revalidatePath("/", "layout");
     return { ok: true };
   } catch (error) {
     return {

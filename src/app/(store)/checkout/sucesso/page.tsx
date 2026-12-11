@@ -43,6 +43,17 @@ export default async function CheckoutSuccessPage({
           <strong className="text-sm">{ORDER_STATUS_LABELS[order.status]}</strong>
         </p>
 
+        <div className="mt-5 flex flex-wrap gap-3">
+          {order.giftCards.map((card, index) => (
+            <Button
+              key={card.id}
+              variant="outline"
+              render={<Link href={`/cartao-presente/${card.token}`} />}
+            >
+              Cartão de presente {index + 1}: ver / baixar PDF
+            </Button>
+          ))}
+        </div>
         <Separator className="my-6" />
 
         <ul className="space-y-3">

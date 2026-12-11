@@ -5,12 +5,13 @@ import { StoreFooter } from "@/components/layout/store-footer";
 import { StoreHeader } from "@/components/layout/store-header";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { getCartDTO } from "@/modules/cart/cart.service";
+import { getGiftCardSettings } from "@/modules/gift-cards/gift-card.service";
 
 export const dynamic = "force-dynamic";
 
 // Text and controls must remain legible regardless of the merchant's brand colors.
 function contrastingText(hex: string): string {
-  const rgb = [1, 3, 5].map(index => {
+  const rgb = [1, 3, 5].map((index) => {
     const value = parseInt(hex.slice(index, index + 2), 16) / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   });
@@ -24,12 +25,20 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: appearance.name, template: `%s | ${appearance.name}` },
     applicationName: appearance.name,
     description: appearance.tagline,
-    openGraph: { title: appearance.name, description: appearance.tagline, siteName: appearance.name },
+    openGraph: {
+      title: appearance.name,
+      description: appearance.tagline,
+      siteName: appearance.name,
+    },
   };
 }
 
 export default async function StoreLayout({ children }: LayoutProps<"/">) {
-  const [currentUser, appearance] = await Promise.all([getCurrentUser(), getStoreAppearance()]);
+  const [currentUser, appearance, giftCardSettings] = await Promise.all([
+    getCurrentUser(),
+    getStoreAppearance(),
+    getGiftCardSettings(),
+  ]);
   const cart = await getCartDTO(currentUser?.id);
   const user = currentUser
     ? {
@@ -50,9 +59,14 @@ export default async function StoreLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex min-h-screen flex-col" style={themedStyle}>
-      <StoreHeader cartCount={cart.itemCount} user={user} appearance={appearance} />
+      <StoreHeader
+        cartCount={cart.itemCount}
+        user={user}
+        appearance={appearance}
+        giftCardsEnabled={giftCardSettings.enabled}
+      />
       <main className="flex-1">{children}</main>
-      <StoreFooter appearance={appearance} />
+      <StoreFooter appearance={appearance} giftCardsEnabled={giftCardSettings.enabled} />
     </div>
   );
 }

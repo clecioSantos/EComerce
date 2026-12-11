@@ -1,7 +1,13 @@
 import Link from "next/link";
 import type { AppearanceInput } from "@/modules/settings/appearance";
 
-export function StoreFooter({ appearance }: { appearance: AppearanceInput }) {
+export function StoreFooter({
+  appearance,
+  giftCardsEnabled = false,
+}: {
+  appearance: AppearanceInput;
+  giftCardsEnabled?: boolean;
+}) {
   const siteName = appearance.name;
   const year = new Date().getFullYear();
 
@@ -38,11 +44,13 @@ export function StoreFooter({ appearance }: { appearance: AppearanceInput }) {
                 Busca
               </Link>
             </li>
-            <li>
-              <Link href="/cartoes-presente" className="hover:text-foreground">
-                Cartão de presente
-              </Link>
-            </li>
+            {giftCardsEnabled && (
+              <li>
+                <Link href="/cartoes-presente" className="hover:text-foreground">
+                  Cartão de presente
+                </Link>
+              </li>
+            )}
             <li>
               <Link href="/conta/pedidos" className="hover:text-foreground">
                 Meus pedidos

@@ -537,6 +537,7 @@ enum CartStatus {
 }
 
 model Cart {
+  giftCardItems CartGiftCard[]
   assistedSale AssistedSale?
   storeId      String     @default("legacy-store")
   store        Store      @relation(fields: [storeId], references: [id])
@@ -615,7 +616,7 @@ enum OrderSalesChannel {
 }
 
 model Order {
-  giftCard GiftCard? @relation("GiftCardPurchase")
+  giftCards GiftCard[] @relation("GiftCardPurchase")
   redeemedGiftCard GiftCard? @relation("GiftCardRedemption")
   giftCardDiscount Decimal @default(0) @db.Decimal(12, 2)
   crmIndexedAt DateTime?
@@ -720,7 +721,7 @@ model GiftCard {
   issueKey String @unique
   amount Int
   status GiftCardStatus @default(PENDING)
-  orderId String? @unique
+  orderId String?
   order Order? @relation("GiftCardPurchase", fields: [orderId], references: [id], onDelete: Restrict)
   redemptionOrderId String? @unique
   redemptionOrder Order? @relation("GiftCardRedemption", fields: [redemptionOrderId], references: [id], onDelete: Restrict)
@@ -735,7 +736,21 @@ model GiftCard {
 
   @@index([storeId, createdAt])
   @@index([buyerId])
+  @@index([orderId])
   @@map("gift_cards")
+}
+
+model CartGiftCard {
+  id String @id @default(cuid())
+  cartId String
+  cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  amount Int
+  quantity Int @default(1)
+  requestKey String @unique
+  createdAt DateTime @default(now())
+
+  @@index([cartId])
+  @@map("cart_gift_cards")
 }
 
 model OrderItem {

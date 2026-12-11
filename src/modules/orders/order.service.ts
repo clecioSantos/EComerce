@@ -25,7 +25,12 @@ import {
   markReservationReleased,
 } from "@/modules/inventory/reservation.service";
 import { multiplyMoney } from "@/modules/pricing/engine";
-import { isGiftCardOrder } from "@/modules/gift-cards/rules";
+import {
+  isGiftCardOrder,
+  isGiftCardItem,
+  orderHasGiftCards,
+} from "@/modules/gift-cards/rules";
+import { issueOrderGiftCards } from "@/modules/gift-cards/issuance.service";
 import {
   reserveGiftCard,
   consumeGiftCard,
@@ -38,6 +43,8 @@ import { assertNoReturnMovements } from "./return-guards";
 import type { ShippingAddressSnapshot } from "./schemas";
 
 export interface OrderLineInput {
+  giftCardAmount?: number;
+  cartItemId?: string;
   productId: string;
   variantId: string;
   productName: string;
@@ -54,7 +61,7 @@ export interface CreateOrderInput {
   assistedSaleId?: string | null;
   userId?: string | null;
   customer: { name: string; email: string; phone?: string | null };
-  shippingAddress: ShippingAddressSnapshot;
+  shippingAddress?: ShippingAddressSnapshot | null;
   billingAddress?: ShippingAddressSnapshot | null;
   lines: OrderLineInput[];
   totals: {
@@ -97,6 +104,7 @@ const PAID_LIKE_STATUSES: OrderStatus[] = ["PAID", "PROCESSING", "SHIPPED", "DEL
  */
 export async function createOrder(input: CreateOrderInput) {
   const requestId = await getRequestId();
+  const physicalLines = input.lines.filter((line) => line.giftCardAmount == null);
   try {
     return await prisma.$transaction(async (tx) => {
       if (input.assistedSaleId) {
@@ -113,16 +121,17 @@ export async function createOrder(input: CreateOrderInput) {
           }
         }
       }
-      const ids = [...new Set(input.lines.map((l) => l.variantId))].sort();
-      await tx.$queryRaw(
-        Prisma.sql`SELECT "variantId" FROM inventory WHERE "variantId" IN (${Prisma.join(ids)}) ORDER BY "variantId" FOR UPDATE`,
-      );
+      const ids = [...new Set(physicalLines.map((l) => l.variantId))].sort();
+      if (ids.length)
+        await tx.$queryRaw(
+          Prisma.sql`SELECT "variantId" FROM inventory WHERE "variantId" IN (${Prisma.join(ids)}) ORDER BY "variantId" FOR UPDATE`,
+        );
       if (input.assistedSaleId)
         await transferAssistedReservation(
           tx,
           input.assistedSaleId,
           input.userId ?? null,
-          input.lines,
+          physicalLines,
         );
       const costs = new Map(
         (
@@ -155,6 +164,9 @@ export async function createOrder(input: CreateOrderInput) {
           financingTotal: input.totals.financingTotal ?? 0,
           paymentTerms: input.paymentTerms,
           grandTotal: input.totals.grandTotal,
+          metadata: input.lines.some((line) => line.giftCardAmount != null)
+            ? { hasGiftCards: true }
+            : undefined,
           giftCardDiscount: input.giftCard?.discount ?? 0,
           currency: input.totals.currency,
           couponId: input.coupon?.id ?? null,
@@ -162,7 +174,8 @@ export async function createOrder(input: CreateOrderInput) {
           idempotencyKey: input.idempotencyKey ?? null,
           requestHash: input.requestHash ?? null,
           cartId: input.cartId ?? null,
-          shippingAddress: input.shippingAddress as unknown as Prisma.InputJsonValue,
+          shippingAddress: (input.shippingAddress ??
+            {}) as unknown as Prisma.InputJsonValue,
           billingAddress: (input.billingAddress ??
             undefined) as unknown as Prisma.InputJsonValue,
           shippingProvider: input.shipping.provider,
@@ -176,8 +189,12 @@ export async function createOrder(input: CreateOrderInput) {
           notes: input.notes ?? null,
           items: {
             create: input.lines.map((line) => ({
-              productId: line.productId,
-              variantId: line.variantId,
+              productId: line.giftCardAmount != null ? null : line.productId,
+              variantId: line.giftCardAmount != null ? null : line.variantId,
+              metadata:
+                line.giftCardAmount != null
+                  ? { kind: "gift_card", amountCents: line.giftCardAmount }
+                  : undefined,
               productName: line.productName,
               variantName: line.variantName,
               sku: line.sku,
@@ -197,7 +214,8 @@ export async function createOrder(input: CreateOrderInput) {
 
       // 2. Reservar estoque de forma atômica e registrar a reserva explícita.
       if (input.giftCard) await reserveGiftCard(tx, input.giftCard.token, order.id);
-      for (const line of [...input.lines].sort((a, b) =>
+      await issueOrderGiftCards(tx, order.id, input.userId ?? null, input.lines);
+      for (const line of [...physicalLines].sort((a, b) =>
         a.variantId.localeCompare(b.variantId),
       )) {
         await reserveStock(line.variantId, line.quantity, order.id, tx);
@@ -303,13 +321,15 @@ export async function consumeOrderReservations(
   if (Number(order.giftCardDiscount) > 0)
     await consumeGiftCard(tx, orderId, order.userId);
   if (
-    order.items.some(
-      (i) =>
-        !i.variantId ||
-        reservations
-          .filter((r) => r.variantId === i.variantId)
-          .reduce((sum, r) => sum + r.quantity, 0) !== i.quantity,
-    )
+    order.items
+      .filter((item) => !isGiftCardItem(item.metadata))
+      .some(
+        (i) =>
+          !i.variantId ||
+          reservations
+            .filter((r) => r.variantId === i.variantId)
+            .reduce((sum, r) => sum + r.quantity, 0) !== i.quantity,
+      )
   )
     throw new Error(
       "A reserva de estoque expirou ou foi liberada. Solicite um novo pedido.",
@@ -340,6 +360,11 @@ export async function consumeOrderReservations(
     where: { id: orderId },
     data: { status: "PAID", paymentStatus: "PAID" },
   });
+  if (orderHasGiftCards(order.metadata))
+    await tx.giftCard.updateMany({
+      where: { orderId, status: "PENDING" },
+      data: { status: "ACTIVE", activatedAt: new Date() },
+    });
 
   // Agora sim: pagamento confirmado → esvazia o carrinho de origem.
   if (order.cartId) {
@@ -396,6 +421,16 @@ export async function cancelOrder(orderId: string) {
         data: { status: "VOID" },
       });
       return tx.order.update({ where: { id: orderId }, data: { status: "CANCELED" } });
+    }
+    if (orderHasGiftCards(order.metadata)) {
+      if (order.paymentStatus === "PAID")
+        throw new Error(
+          "Use o reembolso para cancelar um pedido com cartões de presente pagos.",
+        );
+      await tx.giftCard.updateMany({
+        where: { orderId, status: "PENDING" },
+        data: { status: "VOID" },
+      });
     }
 
     const requestId = await getRequestId();
@@ -472,7 +507,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus) {
 }
 
 const orderInclude = {
-  giftCard: true,
+  giftCards: true,
   returns: { select: { id: true } },
   exchangeFor: { select: { id: true } },
   items: true,

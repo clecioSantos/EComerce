@@ -9,7 +9,11 @@ import { getCheckoutSummary } from "@/modules/checkout/checkout.service";
 import { installmentSettingsSchema, type InstallmentQuote } from "./installments";
 import { getCardInstallmentQuotes } from "./installments.service";
 import { checkoutGiftCard } from "@/modules/gift-cards/redemption.service";
-import { giftCardDeduction, giftCardTokenSchema } from "@/modules/gift-cards/rules";
+import {
+  giftCardDeduction,
+  giftCardTokenSchema,
+  giftCardsPurchaseTotal,
+} from "@/modules/gift-cards/rules";
 
 export async function saveInstallmentSettingsAction(value: unknown) {
   try {
@@ -45,7 +49,7 @@ const quoteInput = z.object({
   savedCardId: z.string().min(1).max(100).optional(),
   couponCode: z.string().max(40).nullable(),
   shippingOptionId: z.string().min(1).max(200),
-  postalCode: z.string().min(8).max(9),
+  postalCode: z.union([z.literal(""), z.string().min(8).max(9)]),
 });
 
 export async function quoteInstallmentsAction(
@@ -84,7 +88,11 @@ export async function quoteInstallmentsAction(
       ? await checkoutGiftCard(input.giftCardCode)
       : null;
     const baseAmount = giftCard
-      ? giftCardDeduction(summary.pricing.grandTotal, giftCard.amount).total
+      ? giftCardDeduction(
+          summary.pricing.grandTotal,
+          giftCard.amount,
+          giftCardsPurchaseTotal(summary.cart.items),
+        ).total
       : summary.pricing.grandTotal;
     if (baseAmount <= 0) return { ok: true, quotes: [] };
     const quotes = await getCardInstallmentQuotes(baseAmount, bin);

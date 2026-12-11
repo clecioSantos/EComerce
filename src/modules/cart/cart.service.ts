@@ -16,6 +16,7 @@ export const CART_COOKIE = "cart_session";
 const CART_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
 
 export const cartInclude = {
+  giftCardItems: { orderBy: { createdAt: "asc" } },
   assistedSale: { include: { convertedOrder: { select: { status: true } } } },
   items: {
     orderBy: { createdAt: "asc" },
@@ -101,6 +102,26 @@ export function mapCart(cart: CartWithItems): CartDTO {
     };
   });
 
+  for (const gift of cart.giftCardItems ?? []) {
+    items.push({
+      id: gift.id,
+      giftCardAmount: gift.amount,
+      productId: "",
+      variantId: "",
+      productName: "Cartão de presente",
+      productSlug: "",
+      variantName: null,
+      sku: "GIFT-CARD",
+      unitPrice: gift.amount / 100,
+      compareAtPrice: null,
+      quantity: gift.quantity,
+      lineTotal: multiplyMoney(gift.amount / 100, gift.quantity),
+      image: null,
+      attributes: [],
+      availableStock: null,
+      allowBackorder: true,
+    });
+  }
   const subtotal = roundMoney(items.reduce((total, item) => total + item.lineTotal, 0));
 
   return {
@@ -158,7 +179,7 @@ export async function getActiveCart(userId?: string | null) {
   if (!token) return null;
 
   return prisma.cart.findFirst({
-    where: { sessionToken: token, assistedSale: null },
+    where: { sessionToken: token, assistedSale: null, status: "ACTIVE" },
     include: cartInclude,
   });
 }
@@ -246,7 +267,7 @@ export async function getOrCreateCart(userId?: string | null) {
     const existing = await prisma.cart.findUnique({
       where: { sessionToken: token },
     });
-    if (existing) {
+    if (existing?.status === "ACTIVE") {
       await assertMutableCart(existing.id);
       return existing;
     }
@@ -342,7 +363,23 @@ export async function removeCartItem(cartItemId: string) {
 
 export async function clearCart(cartId: string) {
   await assertMutableCart(cartId);
-  return prisma.cartItem.deleteMany({ where: { cartId } });
+  return prisma.$transaction(async (tx) => {
+    await tx.cartGiftCard.deleteMany({ where: { cartId } });
+    return tx.cartItem.deleteMany({ where: { cartId } });
+  });
+}
+
+export async function updateCartGiftCardQuantity(id: string, quantity: number) {
+  const current = await prisma.cartGiftCard.findUniqueOrThrow({
+    where: { id },
+    select: { cartId: true },
+  });
+  await assertMutableCart(current.cartId);
+  if (quantity <= 0) return prisma.cartGiftCard.delete({ where: { id } });
+  return prisma.cartGiftCard.update({
+    where: { id },
+    data: { quantity: clampQuantity(quantity) },
+  });
 }
 
 /**
@@ -354,6 +391,7 @@ export async function closeCart(
   cartId: string,
 ): Promise<void> {
   await db.cartItem.deleteMany({ where: { cartId } });
+  await db.cartGiftCard.deleteMany({ where: { cartId } });
   await db.cart
     .update({ where: { id: cartId }, data: { status: "CONVERTED" } })
     .catch(() => {});
@@ -363,10 +401,14 @@ export async function closeCart(
 export async function mergeGuestCartIntoUserCart(userId: string, guestToken: string) {
   const guestCart = await prisma.cart.findUnique({
     where: { sessionToken: guestToken },
-    include: { items: true, assistedSale: { select: { id: true } } },
+    include: { items: true, giftCardItems: true, assistedSale: { select: { id: true } } },
   });
   if (guestCart?.assistedSale) return;
-  if (!guestCart || guestCart.items.length === 0) return;
+  if (
+    !guestCart ||
+    (guestCart.items.length === 0 && guestCart.giftCardItems.length === 0)
+  )
+    return;
 
   const userCart = await getOrCreateUserCart(userId);
 
@@ -387,6 +429,10 @@ export async function mergeGuestCartIntoUserCart(userId: string, guestToken: str
         },
       });
     }
+    await tx.cartGiftCard.updateMany({
+      where: { cartId: guestCart.id },
+      data: { cartId: userCart.id },
+    });
     await tx.cart.delete({ where: { id: guestCart.id } });
   });
 }

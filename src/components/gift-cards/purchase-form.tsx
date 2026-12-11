@@ -34,8 +34,11 @@ export function GiftCardPurchaseForm({ settings }: { settings: GiftCardSettingsI
             amount,
             issueKey: currentAttempt.key,
           });
-          if (response.ok && response.token)
-            router.push(`/cartao-presente/${response.token}`);
+          if (response.ok) {
+            toast.success("Cartão de presente adicionado ao carrinho.");
+            router.push("/carrinho");
+            router.refresh();
+          }
           else toast.error(response.error);
         });
       }}
@@ -90,11 +93,11 @@ export function GiftCardPurchaseForm({ settings }: { settings: GiftCardSettingsI
         ) : null}
       </fieldset>
       <p className="text-muted-foreground text-sm">
-        Pague via PIX. Após a aprovação, baixe o PDF e envie para quem vai receber o
+        Adicione ao carrinho e pague junto com seus produtos no checkout. Após a aprovação, baixe o PDF e envie para quem vai receber o
         presente. Uso único no site ou na loja física, sem saldo remanescente.
       </p>
       <Button disabled={pending} type="submit">
-        {pending ? "Preparando pagamento..." : "Comprar cartão de presente"}
+        {pending ? "Adicionando..." : "Adicionar ao carrinho"}
       </Button>
     </form>
   );

@@ -101,12 +101,41 @@ export function parseReais(value: string): number {
   return Math.round(Number(normalized) * 100);
 }
 
-export function giftCardDeduction(total: number, amountInCents: number) {
-  const deduction = Math.min(Math.max(0, Math.round(total * 100)), amountInCents);
+export function giftCardDeduction(
+  total: number,
+  amountInCents: number,
+  excludedAmount = 0,
+) {
+  const deduction = Math.min(
+    Math.max(0, Math.round((total - excludedAmount) * 100)),
+    amountInCents,
+  );
   return {
     discount: deduction / 100,
     total: (Math.round(total * 100) - deduction) / 100,
   };
+}
+
+export function giftCardsPurchaseTotal(
+  items: { giftCardAmount?: number; quantity: number }[],
+) {
+  return (
+    items.reduce((sum, item) => sum + (item.giftCardAmount ?? 0) * item.quantity, 0) / 100
+  );
+}
+
+export function isGiftCardItem(metadata: unknown): boolean {
+  return isGiftCardOrder(metadata);
+}
+
+export function orderHasGiftCards(metadata: unknown): boolean {
+  return (
+    isGiftCardOrder(metadata) ||
+    (!!metadata &&
+      typeof metadata === "object" &&
+      "hasGiftCards" in metadata &&
+      metadata.hasGiftCards === true)
+  );
 }
 
 export function normalizeGiftCardCode(value: string): string {

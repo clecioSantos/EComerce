@@ -34,12 +34,10 @@ export const checkoutOrderSchema = z.object({
     email: payerEmailSchema,
     phone: z.string().max(30).optional().nullable(),
   }),
-  shippingAddress: shippingAddressSchema,
+  shippingAddress: shippingAddressSchema.optional().nullable(),
   billingAddress: shippingAddressSchema.optional().nullable(),
   shippingOptionId: z.string().min(1),
-  paymentMethod: z
-    .enum(["CREDIT_CARD", "PIX", "BOLETO"])
-    .default("PIX"),
+  paymentMethod: z.enum(["CREDIT_CARD", "PIX", "BOLETO"]).default("PIX"),
   card: z
     .object({
       token: z.string().min(1).max(512),

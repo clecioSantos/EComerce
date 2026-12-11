@@ -67,7 +67,13 @@ function CategoryItem({
   );
 }
 
-export function MobileMenu({ categories }: { categories: NavCategory[] }) {
+export function MobileMenu({
+  categories,
+  giftCardsEnabled = false,
+}: {
+  categories: NavCategory[];
+  giftCardsEnabled?: boolean;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -94,15 +100,17 @@ export function MobileMenu({ categories }: { categories: NavCategory[] }) {
             Catálogo
           </Link>
           <ul className="shrink-0 space-y-1">
-            <li>
-              <Link
-                href="/cartoes-presente"
-                onClick={() => setOpen(false)}
-                className="hover:bg-accent block rounded-md px-2 py-2 text-sm font-medium"
-              >
-                Cartão de presente
-              </Link>
-            </li>
+            {giftCardsEnabled && (
+              <li>
+                <Link
+                  href="/cartoes-presente"
+                  onClick={() => setOpen(false)}
+                  className="hover:bg-accent block rounded-md px-2 py-2 text-sm font-medium"
+                >
+                  Cartão de presente
+                </Link>
+              </li>
+            )}
             {open &&
               categories.map((category) => (
                 <CategoryItem

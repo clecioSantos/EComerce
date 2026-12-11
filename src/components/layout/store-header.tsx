@@ -20,10 +20,12 @@ export async function StoreHeader({
   cartCount,
   user,
   appearance,
+  giftCardsEnabled = false,
 }: {
   cartCount: number;
   user: HeaderUser | null;
   appearance: AppearanceInput;
+  giftCardsEnabled?: boolean;
 }) {
   const tree = await getCategoryTree();
   const categories = tree.map(toNavCategory);
@@ -31,7 +33,7 @@ export async function StoreHeader({
   return (
     <header className="bg-background/95 supports-[backdrop-filter]:bg-background/90 sticky top-0 z-40 w-full border-b shadow-sm backdrop-blur">
       <div className="mx-auto flex min-h-20 w-full max-w-7xl items-center gap-2 px-3 py-2 sm:min-h-24 sm:gap-4 sm:px-4">
-        <MobileMenu categories={categories} />
+        <MobileMenu categories={categories} giftCardsEnabled={giftCardsEnabled} />
         <Link
           href="/"
           className="focus-visible:outline-primary flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 md:flex-none md:gap-3"
@@ -79,12 +81,14 @@ export async function StoreHeader({
               {category.name}
             </Link>
           ))}
-          <Link
-            href="/cartoes-presente"
-            className="text-foreground/75 hover:text-primary py-3 text-sm font-medium whitespace-nowrap"
-          >
-            Cartão de presente
-          </Link>
+          {giftCardsEnabled && (
+            <Link
+              href="/cartoes-presente"
+              className="text-foreground/75 hover:text-primary py-3 text-sm font-medium whitespace-nowrap"
+            >
+              Cartão de presente
+            </Link>
+          )}
         </nav>
       </div>
       <div className="px-4 pb-3 md:hidden">

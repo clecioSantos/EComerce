@@ -4,6 +4,7 @@ export interface CartItemAttributeDTO {
 }
 
 export interface CartItemDTO {
+  giftCardAmount?: number;
   id: string;
   productId: string;
   variantId: string;

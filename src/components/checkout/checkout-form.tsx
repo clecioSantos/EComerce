@@ -34,7 +34,7 @@ import type { PricingResult } from "@/modules/pricing/engine";
 import { isValidCep, onlyDigits } from "@/modules/shipping/schemas";
 import type { ShippingOption } from "@/modules/shipping/types";
 import { validateCheckoutGiftCardAction } from "@/modules/gift-cards/gift-card.actions";
-import { giftCardDeduction } from "@/modules/gift-cards/rules";
+import { giftCardDeduction, giftCardsPurchaseTotal } from "@/modules/gift-cards/rules";
 
 /** Gera uma chave idempotente por tentativa de checkout. */
 function generateIdempotencyKey(): string {
@@ -123,6 +123,8 @@ export function CheckoutForm({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const digitalOnly =
+    cart.items.length > 0 && cart.items.every((item) => item.giftCardAmount != null);
   const [pending, startTransition] = useTransition();
   const [coupon, setCoupon] = useState(couponCode ?? "");
   const [giftCardCode, setGiftCardCode] = useState(searchParams.get("giftCard") ?? "");
@@ -131,8 +133,14 @@ export function CheckoutForm({
   );
   const [checkingGiftCard, setCheckingGiftCard] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<FormValues["paymentMethod"]>("PIX");
-  const [options, setOptions] = useState<ShippingOption[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [options, setOptions] = useState<ShippingOption[]>(
+    digitalOnly
+      ? [{ id: "digital", provider: "digital", label: "Entrega digital", price: 0 }]
+      : [],
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(
+    digitalOnly ? "digital" : null,
+  );
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [quoting, setQuoting] = useState(false);
   const defaultAddress =
@@ -184,7 +192,11 @@ export function CheckoutForm({
   const shippingToPay = shippingCost - shippingDiscount;
   const totalBeforeGiftCard = pricing.grandTotal + shippingToPay;
   const giftCardPayment = giftCard
-    ? giftCardDeduction(totalBeforeGiftCard, giftCard.amount)
+    ? giftCardDeduction(
+        totalBeforeGiftCard,
+        giftCard.amount,
+        giftCardsPurchaseTotal(cart.items),
+      )
     : { discount: 0, total: totalBeforeGiftCard };
   const grandTotal = giftCardPayment.total;
 
@@ -214,7 +226,7 @@ export function CheckoutForm({
     bin: onlyDigits(card.number).slice(0, 6),
     savedCardId: selectedSavedCard?.id,
     shippingOptionId: selectedId,
-    postalCode: onlyDigits(postalCode),
+    postalCode: digitalOnly ? "" : onlyDigits(postalCode),
     couponCode,
     baseAmount: grandTotal,
     giftCardCode: giftCard?.token ?? null,
@@ -467,7 +479,7 @@ export function CheckoutForm({
       const idempotencyKey = generateIdempotencyKey();
 
       // Salva o novo endereço na conta, quando solicitado (não bloqueia o pedido).
-      if (saveAddress && selectedAddressId === "new" && canSaveAddress) {
+      if (!digitalOnly && saveAddress && selectedAddressId === "new" && canSaveAddress) {
         const saved = await createAddressAction({
           label: null,
           recipient: values.recipient,
@@ -505,16 +517,18 @@ export function CheckoutForm({
           ...(!canSaveAddress ? { email: values.customerEmail } : {}),
           phone: values.customerPhone || null,
         },
-        shippingAddress: {
-          recipient: values.recipient,
-          line1: values.line1,
-          line2: values.line2 || null,
-          city: values.city,
-          state: values.state,
-          postalCode: values.postalCode,
-          country: "BR",
-          phone: values.customerPhone || null,
-        },
+        shippingAddress: digitalOnly
+          ? null
+          : {
+              recipient: values.recipient,
+              line1: values.line1,
+              line2: values.line2 || null,
+              city: values.city,
+              state: values.state,
+              postalCode: values.postalCode,
+              country: "BR",
+              phone: values.customerPhone || null,
+            },
         shippingOptionId: selectedId,
         paymentMethod,
         card: cardPayload ?? null,
@@ -653,127 +667,140 @@ export function CheckoutForm({
           </div>
         </section>
 
-        <section className="space-y-4">
-          <h2 className="text-lg font-semibold">Endereço de entrega</h2>
+        {!digitalOnly ? (
+          <fieldset className="space-y-8">
+            <section className="space-y-4">
+              <h2 className="text-lg font-semibold">Endereço de entrega</h2>
 
-          {addresses.length > 0 ? (
-            <div className="space-y-2">
-              <Label>Endereço salvo</Label>
-              <Select
-                value={selectedAddressId}
-                onValueChange={(value) => {
-                  if (value) selectAddress(value);
-                }}
-              >
-                <SelectTrigger className="w-full sm:w-96">
-                  <SelectValue>{(value) => addressLabel(value)}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {addresses.map((address) => (
-                    <SelectItem key={address.id} value={address.id}>
-                      {formatAddressOption(address)}
-                    </SelectItem>
-                  ))}
-                  <SelectItem value="new">Novo endereço</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          ) : null}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="recipient">Destinatário</Label>
-              <Input id="recipient" required {...register("recipient")} />
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="line1">Endereço</Label>
-              <Input id="line1" required {...register("line1")} />
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="line2">Complemento</Label>
-              <Input id="line2" {...register("line2")} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="city">Cidade</Label>
-              <Input id="city" required {...register("city")} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="state">Estado</Label>
-              <Input id="state" required {...register("state")} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="postalCode">CEP</Label>
-              <Input id="postalCode" required {...register("postalCode")} />
-            </div>
-          </div>
-
-          {canSaveAddress && selectedAddressId === "new" ? (
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="saveAddress"
-                checked={saveAddress}
-                onCheckedChange={(value) => setSaveAddress(value === true)}
-              />
-              <Label htmlFor="saveAddress">Salvar este endereço na minha conta</Label>
-            </div>
-          ) : null}
-        </section>
-
-        <section className="space-y-4">
-          <h2 className="text-lg font-semibold">Entrega</h2>
-          <div className="flex flex-wrap items-end gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={calculateShipping}
-              disabled={quoting}
-            >
-              {quoting ? "Calculando..." : "Calcular frete"}
-            </Button>
-          </div>
-
-          {quoteError ? <p className="text-destructive text-sm">{quoteError}</p> : null}
-
-          {options.length > 0 ? (
-            <div className="space-y-2">
-              {options.map((option) => {
-                const delivery = formatDelivery(option);
-                const detail = [option.companyName, delivery].filter(Boolean).join(" · ");
-                return (
-                  <button
-                    type="button"
-                    key={option.id}
-                    onClick={() => setSelectedId(option.id)}
-                    className={`flex w-full items-center justify-between rounded-md border p-3 text-left text-sm transition-colors ${
-                      selectedId === option.id ? "border-foreground" : ""
-                    }`}
+              {addresses.length > 0 ? (
+                <div className="space-y-2">
+                  <Label>Endereço salvo</Label>
+                  <Select
+                    value={selectedAddressId}
+                    onValueChange={(value) => {
+                      if (value) selectAddress(value);
+                    }}
                   >
-                    <span>
-                      <span className="block font-medium">{option.label}</span>
-                      {detail ? (
-                        <span className="text-muted-foreground block text-xs">
-                          {detail}
+                    <SelectTrigger className="w-full sm:w-96">
+                      <SelectValue>{(value) => addressLabel(value)}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {addresses.map((address) => (
+                        <SelectItem key={address.id} value={address.id}>
+                          {formatAddressOption(address)}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="new">Novo endereço</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="recipient">Destinatário</Label>
+                  <Input id="recipient" required {...register("recipient")} />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="line1">Endereço</Label>
+                  <Input id="line1" required {...register("line1")} />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="line2">Complemento</Label>
+                  <Input id="line2" {...register("line2")} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="city">Cidade</Label>
+                  <Input id="city" required {...register("city")} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="state">Estado</Label>
+                  <Input id="state" required {...register("state")} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="postalCode">CEP</Label>
+                  <Input id="postalCode" required {...register("postalCode")} />
+                </div>
+              </div>
+
+              {canSaveAddress && selectedAddressId === "new" ? (
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="saveAddress"
+                    checked={saveAddress}
+                    onCheckedChange={(value) => setSaveAddress(value === true)}
+                  />
+                  <Label htmlFor="saveAddress">Salvar este endereço na minha conta</Label>
+                </div>
+              ) : null}
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="text-lg font-semibold">Entrega</h2>
+              <div className="flex flex-wrap items-end gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={calculateShipping}
+                  disabled={quoting}
+                >
+                  {quoting ? "Calculando..." : "Calcular frete"}
+                </Button>
+              </div>
+
+              {quoteError ? (
+                <p className="text-destructive text-sm">{quoteError}</p>
+              ) : null}
+
+              {options.length > 0 ? (
+                <div className="space-y-2">
+                  {options.map((option) => {
+                    const delivery = formatDelivery(option);
+                    const detail = [option.companyName, delivery]
+                      .filter(Boolean)
+                      .join(" · ");
+                    return (
+                      <button
+                        type="button"
+                        key={option.id}
+                        onClick={() => setSelectedId(option.id)}
+                        className={`flex w-full items-center justify-between rounded-md border p-3 text-left text-sm transition-colors ${
+                          selectedId === option.id ? "border-foreground" : ""
+                        }`}
+                      >
+                        <span>
+                          <span className="block font-medium">{option.label}</span>
+                          {detail ? (
+                            <span className="text-muted-foreground block text-xs">
+                              {detail}
+                            </span>
+                          ) : null}
                         </span>
-                      ) : null}
-                    </span>
-                    <span className="font-medium">
-                      {option.price === 0 ? "Grátis" : formatCurrency(option.price)}
-                    </span>
-                  </button>
-                );
-              })}
-              {!selectedId ? (
-                <p className="text-muted-foreground text-xs">
-                  Selecione uma opção de entrega para finalizar o pedido.
+                        <span className="font-medium">
+                          {option.price === 0 ? "Grátis" : formatCurrency(option.price)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {!selectedId ? (
+                    <p className="text-muted-foreground text-xs">
+                      Selecione uma opção de entrega para finalizar o pedido.
+                    </p>
+                  ) : null}
+                </div>
+              ) : !quoteError ? (
+                <p className="text-muted-foreground text-sm">
+                  Informe o CEP e clique em “Calcular frete” para ver as opções.
                 </p>
               ) : null}
-            </div>
-          ) : !quoteError ? (
-            <p className="text-muted-foreground text-sm">
-              Informe o CEP e clique em “Calcular frete” para ver as opções.
-            </p>
-          ) : null}
-        </section>
+            </section>
+          </fieldset>
+        ) : (
+          <p className="rounded-md border p-4 text-sm">
+            Entrega digital, sem frete. Os cartões em PDF serão liberados neste pedido
+            após a confirmação do pagamento.
+          </p>
+        )}
 
         <section className="space-y-4">
           <h2 className="text-lg font-semibold">Pagamento</h2>

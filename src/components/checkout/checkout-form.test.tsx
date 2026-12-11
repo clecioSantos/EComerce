@@ -10,7 +10,9 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/modules/checkout/checkout.actions", () => ({ placeOrderAction: m.place }));
 vi.mock("@/modules/customers/address.actions", () => ({ createAddressAction: vi.fn() }));
 vi.mock("@/modules/payments/cards.actions", () => ({ saveCardAction: vi.fn() }));
-vi.mock("@/modules/gift-cards/gift-card.actions", () => ({ validateCheckoutGiftCardAction: vi.fn() }));
+vi.mock("@/modules/gift-cards/gift-card.actions", () => ({
+  validateCheckoutGiftCardAction: vi.fn(),
+}));
 vi.mock("./use-installments", () => ({
   useInstallments: () => ({ quotes: [], loading: false, hint: "", refresh: vi.fn() }),
 }));
@@ -51,26 +53,68 @@ it("compra sem login mantém o campo de e-mail editável e obrigatório", () => 
   expect(email).toBeRequired();
   expect(email).not.toHaveAttribute("readonly");
 });
+it("compra só de cartões usa entrega digital e não exige endereço nem cotação de frete", async () => {
+  const cart = {
+    ...props.cart,
+    items: [
+      {
+        id: "gift-line",
+        productId: "",
+        variantId: "",
+        productName: "Cartão de presente",
+        productSlug: "",
+        variantName: null,
+        sku: "GIFT-CARD",
+        unitPrice: 100,
+        compareAtPrice: null,
+        quantity: 1,
+        lineTotal: 100,
+        image: null,
+        attributes: [],
+        availableStock: null,
+        allowBackorder: true,
+        giftCardAmount: 10000,
+      },
+    ],
+  };
+  m.place.mockResolvedValue({
+    ok: true,
+    orderId: "order",
+    paymentStatus: "PAID",
+    payment: null,
+  });
+  const { container } = render(<CheckoutForm {...props} cart={cart} />);
+  expect(screen.queryByLabelText("Endereço", { exact: true })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Calcular frete" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByText(/Entrega digital, sem frete/)).toBeInTheDocument();
+  fireEvent.submit(container.querySelector("form")!);
+  await waitFor(() => expect(m.place).toHaveBeenCalledOnce());
+  expect(m.place.mock.calls[0][0]).toMatchObject({
+    shippingAddress: null,
+    shippingOptionId: "digital",
+    paymentMethod: "PIX",
+  });
+});
 it("envia checkout autenticado sem e-mail no payload", async () => {
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockResolvedValue({
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
         ok: true,
-        json: async () => ({
-          ok: true,
-          options: [
-            {
-              id: "fixed-standard",
-              provider: "fixed",
-              label: "Entrega padrão",
-              price: 10,
-              currency: "BRL",
-            },
-          ],
-        }),
+        options: [
+          {
+            id: "fixed-standard",
+            provider: "fixed",
+            label: "Entrega padrão",
+            price: 10,
+            currency: "BRL",
+          },
+        ],
       }),
+    }),
   );
   m.place.mockResolvedValue({
     ok: true,

@@ -52,14 +52,15 @@ export default async function OrderDetailPage({
 
       <Separator className="my-6" />
 
-      {order.giftCard ? (
+      {order.giftCards.map((card, index) => (
         <Button
+          key={card.id}
           className="mb-6"
-          render={<Link href={`/cartao-presente/${order.giftCard.token}`} />}
+          render={<Link href={`/cartao-presente/${card.token}`} />}
         >
-          Ver cartão de presente / baixar PDF
+          Ver cartão de presente {index + 1} / baixar PDF
         </Button>
-      ) : null}
+      ))}
 
       <ul className="space-y-4">
         {order.items.map((item) => (

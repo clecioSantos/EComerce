@@ -40,7 +40,7 @@ import type { ShippingItem, ShippingOption } from "@/modules/shipping/types";
 
 import { computeRequestHash } from "./idempotency";
 import { checkoutGiftCard } from "@/modules/gift-cards/redemption.service";
-import { giftCardDeduction } from "@/modules/gift-cards/rules";
+import { giftCardDeduction, giftCardsPurchaseTotal } from "@/modules/gift-cards/rules";
 
 export interface CheckoutContext {
   assistedSaleId: string | null;
@@ -54,7 +54,8 @@ export interface CheckoutContext {
 
 async function loadContext(userId?: string | null): Promise<CheckoutContext | null> {
   const rawCart = await getActiveCart(userId);
-  if (!rawCart || rawCart.items.length === 0) return null;
+  if (!rawCart || (rawCart.items.length === 0 && !rawCart.giftCardItems?.length))
+    return null;
 
   // O include do carrinho já traz o produto (basePrice/categoryId) e a variante
   // (dados logísticos), evitando queries extras.
@@ -115,10 +116,10 @@ async function buildSummary(
   const { cart, lines, promotions, shippingItems } = context;
 
   let coupon: { code: string; rule: CouponRule } | null = null;
-  if (options.couponCode) {
+  if (options.couponCode && lines.length > 0) {
     const validation = await validateCouponForCart(
       options.couponCode,
-      cart.subtotal,
+      roundMoney(cart.subtotal - giftCardsPurchaseTotal(cart.items)),
       userId,
     );
     if (validation.valid && validation.coupon) {
@@ -139,11 +140,14 @@ async function buildSummary(
   let shippingOptions: ShippingOption[] = [];
   let shippingError: string | null = null;
   try {
-    shippingOptions = await quoteShippingForItems({
-      items: shippingItems,
-      subtotal: basePricing.subtotal,
-      destinationPostalCode: options.destinationPostalCode ?? null,
-    });
+    shippingOptions =
+      lines.length === 0
+        ? [{ id: "digital", provider: "digital", label: "Entrega digital", price: 0 }]
+        : await quoteShippingForItems({
+            items: shippingItems,
+            subtotal: basePricing.subtotal,
+            destinationPostalCode: options.destinationPostalCode ?? null,
+          });
   } catch (error) {
     if (!options.tolerateShippingError) throw error;
     shippingError = friendlyShippingMessage(error);
@@ -156,7 +160,10 @@ async function buildSummary(
   // Não seleciona automaticamente: o cliente precisa escolher explicitamente
   // uma opção antes de finalizar.
   const selectedShipping =
-    shippingOptions.find((option) => option.id === options.shippingOptionId) ?? null;
+    shippingOptions.find(
+      (option) =>
+        option.id === (lines.length === 0 ? "digital" : options.shippingOptionId),
+    ) ?? null;
 
   const pricing = calculatePricing({
     lines,
@@ -164,6 +171,9 @@ async function buildSummary(
     coupon: coupon?.rule ?? null,
     shippingCost: selectedShipping?.price ?? 0,
   });
+  const giftTotal = giftCardsPurchaseTotal(cart.items);
+  pricing.subtotal = roundMoney(pricing.subtotal + giftTotal);
+  pricing.grandTotal = roundMoney(pricing.grandTotal + giftTotal);
 
   return {
     cart,
@@ -248,11 +258,13 @@ export async function placeOrder(
       payment: latest ? toPaymentResult(latest.payment.id, latest.intent) : null,
     };
   }
+  if (context.lines.length && !input.shippingAddress)
+    throw new Error("Informe o endereço de entrega.");
 
   const summary = await buildSummary(context, userId, {
     couponCode: input.couponCode,
     shippingOptionId: input.shippingOptionId,
-    destinationPostalCode: input.shippingAddress.postalCode,
+    destinationPostalCode: input.shippingAddress?.postalCode,
   });
   if (!summary.selectedShipping) throw new Error("Selecione uma opção de frete.");
 
@@ -281,6 +293,9 @@ export async function placeOrder(
   );
 
   const orderLines = context.cart.items.map((item) => ({
+    ...(item.giftCardAmount != null
+      ? { giftCardAmount: item.giftCardAmount, cartItemId: item.id }
+      : {}),
     productId: item.productId,
     variantId: item.variantId,
     productName: item.productName,
@@ -301,7 +316,11 @@ export async function placeOrder(
     ? await checkoutGiftCard(input.giftCardCode, input.idempotencyKey)
     : null;
   const payable = giftCard
-    ? giftCardDeduction(summary.pricing.grandTotal, giftCard.amount)
+    ? giftCardDeduction(
+        summary.pricing.grandTotal,
+        giftCard.amount,
+        giftCardsPurchaseTotal(context.cart.items),
+      )
     : { discount: 0, total: summary.pricing.grandTotal };
   if (giftCard && payable.discount <= 0)
     throw new Error("Este pedido não tem valor a pagar com cartão de presente.");

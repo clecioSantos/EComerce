@@ -13,7 +13,12 @@ import { closeIfResolved } from "@/modules/conditional/service";
 import { consumeOrderReservations } from "@/modules/orders/order.service";
 import { assertNoReturnMovements } from "@/modules/orders/return-guards";
 import { validateOrderTransition } from "@/modules/orders/order";
-import { isGiftCardOrder } from "@/modules/gift-cards/rules";
+import {
+  isGiftCardOrder,
+  isGiftCardItem,
+  orderHasGiftCards,
+} from "@/modules/gift-cards/rules";
+import { blockOrderGiftCardsForRefund } from "@/modules/gift-cards/issuance.service";
 import { releaseGiftCard } from "@/modules/gift-cards/redemption.service";
 
 import { resolveExternalEventId } from "./events";
@@ -267,24 +272,13 @@ export async function refundPayment(params: {
       const current = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
       if (current.status === "CANCELED" || current.status === "EXPIRED")
         throw new Error("Pedido encerrado; confira o estorno antes de continuar.");
+      if (orderHasGiftCards(order.metadata))
+        await blockOrderGiftCardsForRefund(tx, order.id);
       if (current.status !== "REFUNDED")
         await tx.order.update({ where: { id: order.id }, data: { refundPending: true } });
     });
 
   const provider = getPaymentProvider(payment.provider);
-  if (isGiftCardOrder(order.metadata)) {
-    if (params.amount != null && params.amount !== Number(payment.amount))
-      throw new Error("O cartão de presente exige reembolso integral.");
-    // Revoke before contacting the provider so a refund cannot race redemption.
-    const revoked = await prisma.giftCard.updateMany({
-      where: { orderId: order.id, status: { in: ["PENDING", "ACTIVE"] }, usedAt: null },
-      data: { status: "VOID" },
-    });
-    if (revoked.count !== 1)
-      throw new Error(
-        "Cartão já utilizado ou bloqueado. Revise a situação antes de reembolsar.",
-      );
-  }
   const providerRefund = await provider.refund({
     providerPaymentId: payment.providerPaymentId,
     amount: params.amount,
@@ -314,9 +308,9 @@ export async function refundPayment(params: {
 
     for (const item of order.conditionalCaseId || isGiftCardOrder(order.metadata)
       ? []
-      : [...order.items].sort((a, b) =>
-          (a.variantId ?? "").localeCompare(b.variantId ?? ""),
-        )) {
+      : order.items
+          .filter((item) => !isGiftCardItem(item.metadata))
+          .sort((a, b) => (a.variantId ?? "").localeCompare(b.variantId ?? ""))) {
       if (!item.variantId) {
         throw new Error(
           `Item ${item.sku} sem variante vinculada; não é possível restaurar estoque.`,
@@ -477,7 +471,7 @@ export async function applyPaymentStatus(
           await releaseGiftCard(tx, order.id);
         }
         if (
-          isGiftCardOrder(order.metadata) &&
+          orderHasGiftCards(order.metadata) &&
           ["REFUNDED", "CANCELED", "FAILED"].includes(status)
         ) {
           await tx.giftCard.updateMany({

@@ -11,12 +11,9 @@ import {
   getActiveCart,
   removeCartItem,
   updateCartItemQuantity,
+  updateCartGiftCardQuantity,
 } from "./cart.service";
-import {
-  addToCartSchema,
-  removeCartItemSchema,
-  updateCartItemSchema,
-} from "./schemas";
+import { addToCartSchema, removeCartItemSchema, updateCartItemSchema } from "./schemas";
 
 export interface CartActionResult {
   ok: boolean;
@@ -65,8 +62,11 @@ export async function updateCartItemAction(input: {
   try {
     const parsed = updateCartItemSchema.parse(input);
     const cart = await getActiveCart(await currentUserId());
-    if(!cart?.items.some(item => item.id === parsed.cartItemId)) throw new Error("Item não pertence ao seu carrinho.");
-    await updateCartItemQuantity(parsed.cartItemId, parsed.quantity);
+    const gift = cart?.giftCardItems?.some((item) => item.id === parsed.cartItemId);
+    if (!gift && !cart?.items.some((item) => item.id === parsed.cartItemId))
+      throw new Error("Item não pertence ao seu carrinho.");
+    if (gift) await updateCartGiftCardQuantity(parsed.cartItemId, parsed.quantity);
+    else await updateCartItemQuantity(parsed.cartItemId, parsed.quantity);
     revalidateCart();
     return { ok: true };
   } catch (error) {
@@ -83,8 +83,11 @@ export async function removeCartItemAction(input: {
   try {
     const parsed = removeCartItemSchema.parse(input);
     const cart = await getActiveCart(await currentUserId());
-    if(!cart?.items.some(item => item.id === parsed.cartItemId)) throw new Error("Item não pertence ao seu carrinho.");
-    await removeCartItem(parsed.cartItemId);
+    const gift = cart?.giftCardItems?.some((item) => item.id === parsed.cartItemId);
+    if (!gift && !cart?.items.some((item) => item.id === parsed.cartItemId))
+      throw new Error("Item não pertence ao seu carrinho.");
+    if (gift) await updateCartGiftCardQuantity(parsed.cartItemId, 0);
+    else await removeCartItem(parsed.cartItemId);
     revalidateCart();
     return { ok: true };
   } catch (error) {

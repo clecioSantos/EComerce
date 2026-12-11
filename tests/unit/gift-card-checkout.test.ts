@@ -12,6 +12,9 @@ const mocks = vi.hoisted(() => ({
   existingPayment: vi.fn(),
   env: vi.fn(),
   installment: vi.fn(),
+  rawCart: vi.fn(),
+  mapCart: vi.fn(),
+  shipping: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({ getEnv: mocks.env }));
@@ -44,41 +47,41 @@ vi.mock("@/modules/promotions/promotion.service", () => ({
 }));
 vi.mock("@/modules/shipping/quote.service", () => ({
   buildResolvedShippingItems: async () => [],
-  quoteShippingForItems: async () => [
-    { id: "fixed", provider: "fixed", label: "Entrega", price: 10 },
-  ],
+  quoteShippingForItems: mocks.shipping,
 }));
 vi.mock("@/modules/cart/cart.service", () => ({
-  getActiveCart: async () => ({
-    id: "cart",
-    items: [
-      {
-        id: "line",
-        productId: "product",
-        quantity: 1,
-        variant: { price: 100 },
-        product: { basePrice: 100, categoryId: null },
-      },
-    ],
-  }),
-  mapCart: () => ({
-    currency: "BRL",
-    subtotal: 100,
-    items: [
-      {
-        id: "line",
-        productId: "product",
-        variantId: "variant",
-        productName: "Produto",
-        sku: "SKU",
-        unitPrice: 100,
-        quantity: 1,
-        attributes: [],
-        image: null,
-      },
-    ],
-  }),
+  getActiveCart: mocks.rawCart,
+  mapCart: mocks.mapCart,
 }));
+const physicalRaw = {
+  id: "cart",
+  items: [
+    {
+      id: "line",
+      productId: "product",
+      quantity: 1,
+      variant: { price: 100 },
+      product: { basePrice: 100, categoryId: null },
+    },
+  ],
+};
+const physicalCart = {
+  currency: "BRL",
+  subtotal: 100,
+  items: [
+    {
+      id: "line",
+      productId: "product",
+      variantId: "variant",
+      productName: "Produto",
+      sku: "SKU",
+      unitPrice: 100,
+      quantity: 1,
+      attributes: [],
+      image: null,
+    },
+  ],
+};
 import { placeOrder } from "@/modules/checkout/checkout.service";
 
 const token = "d".repeat(64);
@@ -100,6 +103,11 @@ const input: CheckoutOrderInput = {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.env.mockReturnValue({ PAYMENT_PROVIDER: "mock" });
+  mocks.rawCart.mockResolvedValue(physicalRaw);
+  mocks.mapCart.mockReturnValue(physicalCart);
+  mocks.shipping.mockResolvedValue([
+    { id: "fixed", provider: "fixed", label: "Entrega", price: 10 },
+  ]);
   mocks.existingOrder.mockResolvedValue(null);
   mocks.cancel.mockResolvedValue({ id: "order", status: "CANCELED" });
   mocks.existingPayment.mockResolvedValue(null);
@@ -121,6 +129,89 @@ beforeEach(() => {
 });
 
 describe("checkout gift card settlement", () => {
+  it("charges digital cards through the normal checkout without address or shipping", async () => {
+    const gift = {
+      id: "gift-line",
+      productId: "",
+      variantId: "",
+      productName: "Cartão de presente",
+      sku: "GIFT-CARD",
+      quantity: 2,
+      unitPrice: 150,
+      giftCardAmount: 15000,
+      attributes: [],
+      image: null,
+    };
+    mocks.rawCart.mockResolvedValue({
+      id: "cart",
+      items: [],
+      giftCardItems: [{ id: "gift-line", amount: 15000, quantity: 2 }],
+    });
+    mocks.mapCart.mockReturnValue({ currency: "BRL", subtotal: 300, items: [gift] });
+    await placeOrder(null, {
+      ...input,
+      giftCardCode: null,
+      shippingAddress: null,
+      shippingOptionId: "digital",
+    });
+    expect(mocks.shipping).not.toHaveBeenCalled();
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        totals: expect.objectContaining({ grandTotal: 300, shippingTotal: 0 }),
+        lines: [
+          expect.objectContaining({
+            giftCardAmount: 15000,
+            quantity: 2,
+            cartItemId: "gift-line",
+          }),
+        ],
+      }),
+    );
+    expect(mocks.initiate).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 300, method: "PIX" }),
+    );
+    expect(mocks.confirm).not.toHaveBeenCalled();
+  });
+  it("includes gifts at face value in mixed carts and does not spend an old gift on new ones", async () => {
+    mocks.mapCart.mockReturnValue({
+      ...physicalCart,
+      subtotal: 200,
+      items: [
+        ...physicalCart.items,
+        {
+          id: "gift-line",
+          productId: "",
+          variantId: "",
+          productName: "Cartão de presente",
+          sku: "GIFT-CARD",
+          giftCardAmount: 10000,
+          unitPrice: 100,
+          quantity: 1,
+          attributes: [],
+          image: null,
+        },
+      ],
+    });
+    mocks.gift.mockResolvedValue({ token, amount: 30000 });
+    await placeOrder(null, input);
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        totals: expect.objectContaining({
+          subtotal: 200,
+          grandTotal: 100,
+          shippingTotal: 10,
+        }),
+        giftCard: { token, discount: 110 },
+      }),
+    );
+    expect(mocks.initiate).toHaveBeenCalledWith(expect.objectContaining({ amount: 100 }));
+  });
+  it("still requires an address when the cart contains physical products", async () => {
+    await expect(placeOrder(null, { ...input, shippingAddress: null })).rejects.toThrow(
+      "endereço",
+    );
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
   it("validates installments on the remaining amount after gift card deduction", async () => {
     mocks.env.mockReturnValue({ PAYMENT_PROVIDER: "mercadopago" });
     mocks.installment.mockResolvedValue({

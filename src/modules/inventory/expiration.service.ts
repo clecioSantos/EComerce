@@ -5,6 +5,7 @@ import { logEvent } from "@/lib/logger";
 import { getRequestId } from "@/lib/request-context";
 import { validateOrderTransition } from "@/modules/orders/order";
 import { releaseGiftCard } from "@/modules/gift-cards/redemption.service";
+import { orderHasGiftCards } from "@/modules/gift-cards/rules";
 
 import { releaseStock } from "./inventory.service";
 import {
@@ -77,6 +78,11 @@ export async function expireOverdueReservations(
         data: { status: "EXPIRED" },
       });
       if (Number(order.giftCardDiscount) > 0) await releaseGiftCard(tx, orderId);
+      if (orderHasGiftCards(order.metadata))
+        await tx.giftCard.updateMany({
+          where: { orderId, status: "PENDING" },
+          data: { status: "VOID" },
+        });
       return true;
     });
     if (expired) {

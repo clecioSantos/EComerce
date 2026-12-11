@@ -1,7 +1,7 @@
 "use client";
 
 import { productImageFilename } from "@/lib/product-image-path";
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { Gift, Minus, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -38,10 +38,12 @@ export function CartItemRow({ item }: { item: CartItemDTO }) {
   return (
     <div className="flex gap-4 border-b py-4 last:border-b-0">
       <Link
-        href={`/produtos/${item.productSlug}`}
+        href={item.giftCardAmount != null ? "/carrinho" : `/produtos/${item.productSlug}`}
         className="bg-muted relative size-20 shrink-0 overflow-hidden rounded-md"
       >
-        {item.image ? (
+        {item.giftCardAmount != null ? (
+          <Gift className="text-primary m-auto mt-6 size-8" aria-hidden="true" />
+        ) : item.image ? (
           <Image
             src={item.image}
             unoptimized={Boolean(productImageFilename(item.image))}
@@ -54,7 +56,12 @@ export function CartItemRow({ item }: { item: CartItemDTO }) {
       </Link>
 
       <div className="flex flex-1 flex-col gap-1">
-        <Link href={`/produtos/${item.productSlug}`} className="text-sm font-medium">
+        <Link
+          href={
+            item.giftCardAmount != null ? "/carrinho" : `/produtos/${item.productSlug}`
+          }
+          className="text-sm font-medium"
+        >
           {item.productName}
         </Link>
         {item.attributes.length > 0 ? (
@@ -62,7 +69,11 @@ export function CartItemRow({ item }: { item: CartItemDTO }) {
             {item.attributes.map((attribute) => attribute.value).join(" / ")}
           </p>
         ) : null}
-        <p className="text-muted-foreground text-xs">SKU {item.sku}</p>
+        <p className="text-muted-foreground text-xs">
+          {item.giftCardAmount != null
+            ? "Digital · PDF liberado após o pagamento"
+            : `SKU ${item.sku}`}
+        </p>
         <div className="mt-auto flex items-center justify-between gap-2">
           <div className="flex items-center rounded-md border">
             <Button
