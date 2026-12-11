@@ -36,13 +36,13 @@ export function CartItemRow({ item }: { item: CartItemDTO }) {
   }
 
   return (
-    <div className="flex gap-4 border-b py-4 last:border-b-0">
+    <div className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-b py-4 last:border-b-0 sm:grid-cols-[5rem_minmax(0,1fr)_auto] sm:gap-x-4">
       <Link
         href={item.giftCardAmount != null ? "/carrinho" : `/produtos/${item.productSlug}`}
-        className="bg-muted relative size-20 shrink-0 overflow-hidden rounded-md"
+        className="bg-muted relative row-span-3 grid size-16 place-items-center overflow-hidden rounded-md sm:row-span-2 sm:size-20"
       >
         {item.giftCardAmount != null ? (
-          <Gift className="text-primary m-auto mt-6 size-8" aria-hidden="true" />
+          <Gift className="text-primary size-8" aria-hidden="true" />
         ) : item.image ? (
           <Image
             src={item.image}
@@ -50,12 +50,12 @@ export function CartItemRow({ item }: { item: CartItemDTO }) {
             alt={item.productName}
             fill
             className="object-contain"
-            sizes="80px"
+            sizes="(min-width: 640px) 80px, 64px"
           />
         ) : null}
       </Link>
 
-      <div className="flex flex-1 flex-col gap-1">
+      <div className="col-start-2 row-start-1 flex min-w-0 flex-col gap-1 wrap-anywhere">
         <Link
           href={
             item.giftCardAmount != null ? "/carrinho" : `/produtos/${item.productSlug}`
@@ -74,45 +74,46 @@ export function CartItemRow({ item }: { item: CartItemDTO }) {
             ? "Digital · PDF liberado após o pagamento"
             : `SKU ${item.sku}`}
         </p>
-        <div className="mt-auto flex items-center justify-between gap-2">
-          <div className="flex items-center rounded-md border">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8"
-              disabled={pending || item.quantity <= 1}
-              onClick={() => changeQuantity(item.quantity - 1)}
-              aria-label="Diminuir"
-            >
-              <Minus className="size-3.5" />
-            </Button>
-            <span className="w-8 text-center text-sm">{item.quantity}</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8"
-              disabled={pending || item.quantity >= max}
-              onClick={() => changeQuantity(item.quantity + 1)}
-              aria-label="Aumentar"
-            >
-              <Plus className="size-3.5" />
-            </Button>
-          </div>
+      </div>
+
+      <div className="col-start-2 row-start-2 whitespace-nowrap sm:col-start-3 sm:row-start-1 sm:text-right">
+        <Price value={item.lineTotal} currency="BRL" className="text-sm" />
+      </div>
+
+      <div className="col-start-2 row-start-3 flex min-w-0 items-center justify-between gap-2 sm:col-span-2 sm:row-start-2">
+        <div className="flex items-center rounded-md border">
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-foreground size-8"
-            onClick={remove}
-            disabled={pending}
-            aria-label="Remover item"
+            className="size-8"
+            disabled={pending || item.quantity <= 1}
+            onClick={() => changeQuantity(item.quantity - 1)}
+            aria-label="Diminuir"
           >
-            <Trash2 className="size-4" />
+            <Minus className="size-3.5" />
+          </Button>
+          <span className="w-8 text-center text-sm">{item.quantity}</span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            disabled={pending || item.quantity >= max}
+            onClick={() => changeQuantity(item.quantity + 1)}
+            aria-label="Aumentar"
+          >
+            <Plus className="size-3.5" />
           </Button>
         </div>
-      </div>
-
-      <div className="text-right">
-        <Price value={item.lineTotal} currency="BRL" className="text-sm" />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground size-8"
+          onClick={remove}
+          disabled={pending}
+          aria-label="Remover item"
+        >
+          <Trash2 className="size-4" />
+        </Button>
       </div>
     </div>
   );

@@ -37,14 +37,14 @@ export default async function CartPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-8">
       <h1 className="mb-6 text-2xl font-bold tracking-tight">Carrinho</h1>
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
-        <div className="rounded-lg border px-4">
+      <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 rounded-lg border px-4">
           {cart.items.map((item) => (
             <CartItemRow key={item.id} item={item} />
           ))}
         </div>
 
-        <aside className="h-fit space-y-4 rounded-lg border p-5 lg:sticky lg:top-24">
+        <aside className="h-fit min-w-0 space-y-4 rounded-lg border p-5 lg:sticky lg:top-24">
           <h2 className="text-sm font-semibold">Resumo</h2>
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">Subtotal</span>
