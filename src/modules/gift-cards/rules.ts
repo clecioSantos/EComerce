@@ -58,6 +58,10 @@ export const purchaseGiftCardSchema = z.object({
   issueKey: z.string().uuid(),
 });
 
+export const manualGiftCardSchema = purchaseGiftCardSchema.extend({
+  paymentReference: z.string().trim().max(200).default(""),
+});
+
 export function isGiftCardOrder(metadata: unknown): boolean {
   return (
     !!metadata &&

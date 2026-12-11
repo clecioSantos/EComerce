@@ -42,7 +42,7 @@ export function GiftCardSettingsForm({ initial }: { initial: GiftCardSettingsInp
           checked={enabled}
           onChange={(e) => setEnabled(e.target.checked)}
         />
-        Habilitar venda de cartões de presente
+        Habilitar venda de cartões de presente no site
       </label>
       <div className="space-y-2">
         <Label htmlFor="gift-amounts">Valores disponíveis (R$)</Label>
@@ -85,8 +85,9 @@ export function GiftCardSettingsForm({ initial }: { initial: GiftCardSettingsInp
         </div>
       </div>
       <p className="text-muted-foreground text-sm">
-        Uso único no site ou na loja física, sem saldo remanescente. Desativar a venda não
-        invalida cartões já comprados.
+        Uso único no site ou na loja física, sem saldo remanescente. Desativar a venda no
+        site não impede a emissão presencial pelo administrador nem invalida cartões já
+        comprados.
       </p>
       <Button type="submit" disabled={pending}>
         {pending ? "Salvando..." : "Salvar configurações"}

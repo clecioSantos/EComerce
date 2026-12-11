@@ -40,10 +40,15 @@ export async function reserveGiftCard(
       status: "ACTIVE",
       redemptionOrderId: null,
       usedAt: null,
-      order: {
-        paymentStatus: "PAID",
-        status: { in: ["PAID", "PROCESSING", "SHIPPED", "DELIVERED"] },
-      },
+      OR: [
+        { orderId: null },
+        {
+          order: {
+            paymentStatus: "PAID",
+            status: { in: ["PAID", "PROCESSING", "SHIPPED", "DELIVERED"] },
+          },
+        },
+      ],
     },
     data: { status: "RESERVED", redemptionOrderId: orderId },
   });
@@ -64,10 +69,15 @@ export async function consumeGiftCard(
       redemptionOrderId: orderId,
       status: "RESERVED",
       usedAt: null,
-      order: {
-        paymentStatus: "PAID",
-        status: { in: ["PAID", "PROCESSING", "SHIPPED", "DELIVERED"] },
-      },
+      OR: [
+        { orderId: null },
+        {
+          order: {
+            paymentStatus: "PAID",
+            status: { in: ["PAID", "PROCESSING", "SHIPPED", "DELIVERED"] },
+          },
+        },
+      ],
     },
     data: {
       status: "USED",

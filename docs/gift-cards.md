@@ -6,9 +6,17 @@ O cliente escolhe o valor em `/cartoes-presente` e adiciona ao carrinho, inclusi
 
 Pedidos só de cartões têm entrega digital, sem endereço de entrega, frete ou movimentação de estoque. Em pedidos mistos, apenas os produtos físicos participam do frete e do estoque. Cada unidade comprada gera um cartão independente, pelo valor escolhido, sem descontos promocionais sobre o valor de face. A configuração é validada novamente ao criar o pedido, impedindo a compra de cartões de um carrinho antigo se a venda tiver sido desativada.
 
-Os cartões permanecem pendentes até a confirmação do pagamento, tanto pelo retorno síncrono quanto por webhook ou reconciliação. Só então são liberados para uso e download. Os links de todos os PDFs ficam na confirmação da compra e nos detalhes do pedido na conta. O envio repetido da mesma tentativa não duplica a adição ao carrinho nem a emissão dos cartões no pedido.
+Os cartões comprados no checkout permanecem pendentes até a confirmação do pagamento, tanto pelo retorno síncrono quanto por webhook ou reconciliação. Só então são liberados para uso e download. Os links de todos os PDFs ficam na confirmação da compra e nos detalhes do pedido na conta. O envio repetido da mesma tentativa não duplica a adição ao carrinho nem a emissão dos cartões no pedido.
 
-Após aprovação, o PDF contém nome da loja, logotipo configurado na identidade visual, valor, código e QR code. Se não houver logo configurado, utiliza a identidade pelo nome da loja. Se um logo configurado não puder ser carregado, o download informa erro para não entregar um cartão com a marca faltando. A imagem deve estar disponível por HTTPS público, sem redirecionamento, e ter até 2 MB. O QR usa `NEXT_PUBLIC_SITE_URL`, que precisa apontar para o endereço público definitivo da loja.
+Quando o cartão está ativo, o PDF contém nome da loja, logotipo configurado na identidade visual, valor, código e QR code. Se não houver logo configurado, utiliza a identidade pelo nome da loja. Se um logo configurado não puder ser carregado, o download informa erro para não entregar um cartão com a marca faltando. A imagem deve estar disponível por HTTPS público, sem redirecionamento, e ter até 2 MB. O QR usa `NEXT_PUBLIC_SITE_URL`, que precisa apontar para o endereço público definitivo da loja.
+
+## Emissão presencial pelo administrador
+
+O botão **Criar cartão de presente**, no topo de `/admin/cartoes-presente`, abre um formulário de emissão presencial. O administrador pode usar um valor sugerido ou informar um valor entre R$ 1,00 e R$ 100.000,00, além de uma referência opcional do recebimento presencial.
+
+Essa emissão não passa pelo carrinho, não gera pedido nem faz cobrança online. O cartão é criado ativo e a tela de detalhes permite baixar o PDF imediatamente. O recebimento é feito pessoalmente pelo lojista. A emissão presencial continua disponível quando a venda no site está desativada e permite um valor livre, independentemente da configuração de valores personalizados da vitrine.
+
+O cartão emitido presencialmente pode ser usado uma única vez no checkout ou na loja física. A lista e a tela de detalhes identificam sua origem presencial. A operação exige autenticação de administrador e registra o responsável na auditoria, na mesma transação de criação. Repetir a mesma tentativa devolve o cartão existente, sem duplicar crédito. Essa funcionalidade usa campos já existentes no banco e não exige nova migração.
 
 ## Uso único em dois canais
 
@@ -34,6 +42,6 @@ As tabelas novas têm RLS habilitado e não dão acesso aos papéis públicos, `
 
 Os testes específicos cobrem configuração e limites, valores em centavos, uso integral/parcial até zerar o pedido, autorização administrativa, transições condicionais que bloqueiam reutilização, liberação de reserva, repetição idempotente do mesmo checkout e geração de PDF com o endereço exato do QR code.
 
-Validação da atualização do carrinho: 552 testes aprovados e build de produção concluído. Os novos casos cobrem visibilidade dos links, carrinho de convidado, adição idempotente, pedido digital sem endereço/frete, pedido misto, emissão de um cartão pendente por unidade e ativação somente ao confirmar o pagamento. TypeScript não apresentou erros; lint não apresentou erros e manteve dois avisos existentes sobre as imagens de logo no cabeçalho/rodapé.
+Validação atual: 563 testes aprovados e build de produção concluído. Os casos cobrem visibilidade dos links, carrinho de convidado, adição idempotente, pedido digital sem endereço/frete, pedido misto, emissão de um cartão pendente por unidade e ativação somente ao confirmar o pagamento. A emissão presencial tem testes de autorização administrativa, valores inválidos, criação ativa sem pagamento online, auditoria, repetição idempotente e resgate online/PDF sem pedido de compra. TypeScript não apresentou erros; o lint dos arquivos de emissão presencial não apresentou erros.
 
 Uma checagem com navegador real adicionou o cartão ao carrinho de convidado, alterou a quantidade e abriu o checkout digital, conferindo a ausência de endereço e cálculo de frete. Nenhum pagamento foi efetuado; o carrinho temporário foi removido ao terminar.

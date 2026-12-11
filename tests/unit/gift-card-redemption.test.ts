@@ -74,7 +74,7 @@ describe("gift card redemption authorization and atomicity", () => {
       "não está válido",
     );
   });
-  it("consumes only the card reserved by this paid order", async () => {
+  it("consumes only a reserved card with valid online or in-store issuance", async () => {
     await consumeGiftCard(tx, "order", "customer");
     expect(mocks.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -82,13 +82,34 @@ describe("gift card redemption authorization and atomicity", () => {
           redemptionOrderId: "order",
           status: "RESERVED",
           usedAt: null,
-          order: expect.objectContaining({ paymentStatus: "PAID" }),
+          OR: [
+            { orderId: null },
+            { order: expect.objectContaining({ paymentStatus: "PAID" }) },
+          ],
         }),
         data: expect.objectContaining({
           status: "USED",
           usedById: "customer",
           usedChannel: "ONLINE",
         }),
+      }),
+    );
+  });
+  it("allows a manually issued card without purchase order to be reserved online", async () => {
+    await reserveGiftCard(tx, token, "redemption-order");
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          token,
+          status: "ACTIVE",
+          usedAt: null,
+          redemptionOrderId: null,
+          OR: [
+            { orderId: null },
+            { order: expect.objectContaining({ paymentStatus: "PAID" }) },
+          ],
+        }),
+        data: { status: "RESERVED", redemptionOrderId: "redemption-order" },
       }),
     );
   });

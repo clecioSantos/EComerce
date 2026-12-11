@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { GiftCardSettingsForm } from "@/components/admin/gift-card-settings-form";
+import { CreateGiftCardButton } from "@/components/admin/create-gift-card-button";
 import {
   getGiftCardSettings,
   listGiftCards,
@@ -20,12 +21,15 @@ export default async function AdminGiftCardsPage() {
   const [settings, cards] = await Promise.all([getGiftCardSettings(), listGiftCards()]);
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Cartões de presente</h1>
-        <p className="text-muted-foreground mt-2 text-sm">
-          Configure os valores e acompanhe os cartões. Para resgatar na loja física, leia
-          o QR code e confirme o uso com sua conta de administrador.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-2xl">
+          <h1 className="text-2xl font-bold">Cartões de presente</h1>
+          <p className="text-muted-foreground mt-2 text-sm">
+            Configure os valores e acompanhe os cartões. Para resgatar na loja física,
+            leia o QR code e confirme o uso com sua conta de administrador.
+          </p>
+        </div>
+        <CreateGiftCardButton amounts={settings.amounts} />
       </div>
       <GiftCardSettingsForm initial={settings} />
       <section className="bg-background overflow-x-auto rounded-lg border">
@@ -37,6 +41,7 @@ export default async function AdminGiftCardsPage() {
               <th className="p-4">Valor</th>
               <th className="p-4">Status</th>
               <th className="p-4">Emissão</th>
+              <th className="p-4">Origem</th>
               <th className="p-4">Uso</th>
             </tr>
           </thead>
@@ -59,6 +64,9 @@ export default async function AdminGiftCardsPage() {
                 </td>
                 <td className="p-4 whitespace-nowrap">
                   {formatDateTime(card.createdAt)}
+                </td>
+                <td className="p-4">
+                  {card.orderId ? "Compra no site" : "Emissão presencial"}
                 </td>
                 <td className="p-4">
                   {card.usedAt

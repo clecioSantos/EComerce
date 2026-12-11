@@ -5,6 +5,27 @@ import { redeemGiftCard, saveGiftCardSettings } from "./gift-card.service";
 import { addGiftCardToCart } from "./purchase.service";
 import { checkoutGiftCard } from "./redemption.service";
 import { normalizeGiftCardCode } from "./rules";
+import { issueManualGiftCard } from "./manual-issuance.service";
+
+export async function issueManualGiftCardAction(input: unknown) {
+  try {
+    const result = await issueManualGiftCard(input);
+    revalidatePath("/admin/cartoes-presente");
+    return { ok: true, token: result.token };
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      ["UNAUTHENTICATED", "FORBIDDEN"].includes(error.message)
+    ) {
+      return { ok: false, error: "Acesso restrito a administradores." };
+    }
+    return {
+      ok: false,
+      error:
+        "Não foi possível criar o cartão. Confira o valor informado e tente novamente.",
+    };
+  }
+}
 
 export async function validateCheckoutGiftCardAction(value: string) {
   try {

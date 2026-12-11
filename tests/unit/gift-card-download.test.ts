@@ -34,6 +34,16 @@ beforeEach(() => {
 });
 
 describe("gift card PDF download eligibility", () => {
+  it("allows an active manually issued card without an online payment", async () => {
+    mocks.card.mockResolvedValue({
+      status: "ACTIVE",
+      amount: 15000,
+      order: null,
+      issuedById: "admin",
+    });
+    expect((await request()).status).toBe(200);
+    expect(mocks.pdf).toHaveBeenCalledWith(expect.objectContaining({ amount: 15000 }));
+  });
   it("does not generate PDFs for unpaid, used, reserved, void or refunded cards", async () => {
     for (const status of ["PENDING", "USED", "RESERVED", "VOID"]) {
       mocks.card.mockResolvedValue({ status });
