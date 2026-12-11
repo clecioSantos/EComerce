@@ -69,11 +69,11 @@ export function CartItemRow({ item }: { item: CartItemDTO }) {
             {item.attributes.map((attribute) => attribute.value).join(" / ")}
           </p>
         ) : null}
-        <p className="text-muted-foreground text-xs">
-          {item.giftCardAmount != null
-            ? "Digital · PDF liberado após o pagamento"
-            : `SKU ${item.sku}`}
-        </p>
+        {item.giftCardAmount != null ? (
+          <p className="text-muted-foreground text-xs">
+            Digital · PDF liberado após o pagamento
+          </p>
+        ) : null}
       </div>
 
       <div className="col-start-2 row-start-2 whitespace-nowrap sm:col-start-3 sm:row-start-1 sm:text-right">
