@@ -10,6 +10,7 @@ vi.mock("@/modules/settings/appearance", () => ({
     name: "Loja",
     logoUrl: "https://example.com/logo.png",
     primaryColor: "#202b35",
+    accentColor: "#d7a66a",
   }),
 }));
 vi.mock("@/lib/env", () => ({
@@ -68,6 +69,8 @@ describe("gift card PDF download eligibility", () => {
       expect.objectContaining({
         amount: 10000,
         storeName: "Loja",
+        primaryColor: "#202b35",
+        accentColor: "#d7a66a",
         token,
         siteUrl: "https://loja.example",
         logo: expect.any(Uint8Array),

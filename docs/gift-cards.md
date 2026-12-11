@@ -10,6 +10,8 @@ Os cartões comprados no checkout permanecem pendentes até a confirmação do p
 
 Quando o cartão está ativo, o PDF contém nome da loja, logotipo configurado na identidade visual, valor, código e QR code. Se não houver logo configurado, utiliza a identidade pelo nome da loja. Se um logo configurado não puder ser carregado, o download informa erro para não entregar um cartão com a marca faltando. A imagem deve estar disponível por HTTPS público, sem redirecionamento, e ter até 2 MB. O QR usa `NEXT_PUBLIC_SITE_URL`, que precisa apontar para o endereço público definitivo da loja.
 
+O PDF usa a cor principal da loja como fundo e a cor de destaque nos detalhes, com contraste automático para fundos claros ou escuros. O layout exibe apenas marca, título, valor, código curto, QR de consulta e endereço da loja. As instruções de uso ficam nas telas de compra e checkout.
+
 ## Emissão presencial pelo administrador
 
 O botão **Criar cartão de presente**, no topo de `/admin/cartoes-presente`, abre um formulário de emissão presencial. O administrador pode usar um valor sugerido ou informar um valor entre R$ 1,00 e R$ 100.000,00, além de uma referência opcional do recebimento presencial.
@@ -22,7 +24,7 @@ O cartão emitido presencialmente pode ser usado uma única vez no checkout ou n
 
 - **Loja física:** o QR abre a consulta pública do cartão. Quando a pessoa está autenticada como administradora, abre a tela administrativa com o valor e situação atual. O lojista escolhe “Registrar uso na loja física” e confirma. Consultar ou baixar o PDF não consome o cartão.
 - **Site:** o cliente digita o código de 10 letras e números exibido no PDF e aplica no checkout. Letras minúsculas, espaços e hífens são aceitos; os códigos longos e links antigos continuam funcionando. O desconto é calculado no servidor após promoções, cupom e frete. Cartões não podem pagar a compra de outros cartões: em carrinhos mistos, seu desconto se limita aos produtos físicos e frete; os novos cartões são cobrados integralmente. Se o cartão cobrir o valor elegível e não houver nova compra de cartões, o pedido é confirmado sem chamar o provedor de pagamento; caso contrário, cobra-se a diferença.
-- O cartão é usado uma única vez. O valor excedente não gera saldo; essa regra aparece na compra, PDF e checkout.
+- O cartão é usado uma única vez. O valor excedente não gera saldo; essa regra aparece na compra e no checkout.
 - Durante um pedido online pendente, o cartão fica reservado e não pode ser resgatado no balcão nem em outra compra. A confirmação do pagamento consome o cartão na mesma transação que confirma o pedido. Falha, cancelamento ou expiração liberam uma reserva ainda não utilizada.
 - A expiração segue a rotina existente `/api/internal/expire-reservations` e seu agendamento. É necessário manter essa rotina ativa para liberar pedidos abandonados após o prazo de reserva de estoque.
 - Cartões utilizados não são reativados automaticamente por cancelamentos ou reembolsos de mercadorias. O lojista deve tratar devoluções conforme sua política. O reembolso da **compra do cartão** só é permitido antes de seu uso ou reserva, pelo valor integral, e bloqueia o cartão antes da chamada ao provedor. Se essa chamada falhar, o cartão permanece bloqueado para revisão do lojista, evitando um resgate durante um reembolso incerto.

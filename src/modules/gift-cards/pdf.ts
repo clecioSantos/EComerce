@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 export interface GiftCardPdfInput {
   storeName: string;
   primaryColor: string;
+  accentColor?: string;
   amount: number;
   token: string;
   code: string;
@@ -32,41 +33,41 @@ export async function createGiftCardPdf(input: GiftCardPdfInput): Promise<Uint8A
   const page = doc.addPage([842, 500]);
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const ink = rgb(0.11, 0.16, 0.2);
-  const muted = rgb(0.33, 0.38, 0.41);
-  const brand = /^#[a-f0-9]{6}$/i.test(input.primaryColor)
-    ? input.primaryColor
-    : "#202b35";
-  const accent = rgb(
-    ...([1, 3, 5].map((start) => parseInt(brand.slice(start, start + 2), 16) / 255) as [
-      number,
-      number,
-      number,
-    ]),
-  );
-  page.drawRectangle({
-    x: 0,
-    y: 0,
-    width: 842,
-    height: 500,
-    color: rgb(0.98, 0.97, 0.94),
-  });
-  page.drawRectangle({ x: 0, y: 488, width: 842, height: 12, color: accent });
-  page.drawRectangle({
-    x: 36,
-    y: 36,
-    width: 770,
-    height: 428,
-    borderColor: rgb(0.82, 0.82, 0.78),
-    borderWidth: 1,
-  });
+  const color = (hex: string | undefined, fallback: string) => {
+    const valid = hex && /^#[a-f0-9]{6}$/i.test(hex) ? hex : fallback;
+    return rgb(...([1, 3, 5].map(
+      (start) => parseInt(valid.slice(start, start + 2), 16) / 255,
+    ) as [number, number, number]));
+  };
+  const brand = color(input.primaryColor, "#202b35");
+  const accent = color(input.accentColor, "#d7a66a");
+  const white = rgb(1, 1, 1);
+  const dark = rgb(0.08, 0.1, 0.12);
+  const linear = (channel: number) => channel <= 0.04045
+    ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  const luminance = 0.2126 * linear(brand.red) +
+    0.7152 * linear(brand.green) + 0.0722 * linear(brand.blue);
+  const ink = luminance > 0.179 ? dark : white;
+
+  page.drawRectangle({ x: 0, y: 0, width: 842, height: 500, color: brand });
+  // Oversized concentric rings add texture without competing with the card details.
+  for (const radius of [150, 190, 230]) {
+    page.drawCircle({
+      x: 520, y: 470, size: radius,
+      borderColor: ink, borderWidth: 1, borderOpacity: 0.12,
+    });
+  }
+  page.drawRectangle({ x: 48, y: 348, width: 48, height: 4, color: accent });
+  page.drawRectangle({ x: 566, y: 0, width: 276, height: 500, color: white });
+  page.drawRectangle({ x: 566, y: 0, width: 6, height: 500, color: accent });
   const text = (
     value: string,
     x: number,
     y: number,
     size: number,
     font = regular,
-    maxWidth = 700,
+    maxWidth = 470,
+    textColor = ink,
   ) => {
     const safe = encodable(value, font);
     const width = font.widthOfTextAtSize(safe, size);
@@ -75,68 +76,38 @@ export async function createGiftCardPdf(input: GiftCardPdfInput): Promise<Uint8A
       y,
       size: Math.min(size, width ? (size * maxWidth) / width : size),
       font,
-      color: ink,
+      color: textColor,
     });
   };
   if (input.logo) {
     const image = await doc.embedPng(input.logo);
-    const scaled = image.scale(Math.min(110 / image.width, 52 / image.height));
-    page.drawImage(image, { x: 62, y: 388, ...scaled });
-    text(input.storeName, 190, 407, 22, bold, 560);
+    const scaled = image.scale(Math.min(80 / image.width, 42 / image.height));
+    page.drawRectangle({ x: 48, y: 392, width: 100, height: 64, color: white });
+    page.drawImage(image, {
+      x: 98 - scaled.width / 2, y: 424 - scaled.height / 2, ...scaled,
+    });
+    text(input.storeName, 164, 416, 21, bold, 354);
   } else {
-    text(input.storeName, 62, 407, 26, bold, 700);
+    text(input.storeName, 48, 416, 25, bold);
   }
-  text("CARTÃO DE PRESENTE", 62, 331, 28, bold, 475);
-  text("Um presente para escolher o que combina com você.", 62, 302, 13, regular, 470);
+  text("Cartão de", 48, 288, 36, regular);
+  text("presente", 48, 240, 48, bold);
   const value = new Intl.NumberFormat("pt-BR", {
     style: "currency",
     currency: "BRL",
   }).format(input.amount / 100);
-  text(value, 62, 215, 52, bold, 465);
-  text(
-    "Apresente este cartão ao lojista para utilizar o valor.",
-    62,
-    169,
-    12,
-    regular,
-    470,
-  );
-  text(
-    "Uso único no site ou na loja física. Sem saldo remanescente.",
-    62,
-    149,
-    11,
-    regular,
-    470,
-  );
-  text(
-    "A validade e o uso são confirmados no site no momento do resgate.",
-    62,
-    129,
-    11,
-    regular,
-    470,
-  );
-  text(`Código: ${input.code}`, 62, 99, 22, bold, 470);
+  text(value, 48, 142, 60, bold);
+  page.drawLine({
+    start: { x: 48, y: 103 }, end: { x: 518, y: 103 },
+    color: ink, thickness: 0.75, opacity: 0.25,
+  });
+  text("CÓDIGO", 48, 66, 10, regular, 80);
+  text(input.code, 124, 62, 23, bold, 394);
   const qr = await doc.embedPng(
     await QRCode.toBuffer(url, { errorCorrectionLevel: "M", margin: 4, width: 600 }),
   );
-  page.drawImage(qr, { x: 592, y: 157, width: 176, height: 176 });
-  text("CONSULTAR CARTÃO", 604, 139, 11, bold, 164);
-  text(
-    "Digite este código no checkout ou apresente o QR code na loja.",
-    62,
-    76,
-    10,
-    regular,
-    470,
-  );
-  page.drawText(new URL(input.siteUrl).host, {
-    x: 592,
-    y: 76,
-    size: 10,
-    font: regular,
-    color: muted,
-  });
+  page.drawImage(qr, { x: 602, y: 198, width: 204, height: 204 });
+  text("CONSULTAR CARTÃO", 638, 177, 10, bold, 168, dark);
+  text(new URL(input.siteUrl).host, 602, 64, 11, regular, 204, dark);
   return doc.save();
 }

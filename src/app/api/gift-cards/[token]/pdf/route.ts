@@ -34,6 +34,7 @@ export async function GET(
     const pdf = await createGiftCardPdf({
       storeName: appearance.name,
       primaryColor: appearance.primaryColor,
+      accentColor: appearance.accentColor,
       amount: card.amount,
       token,
       code: card.code,
