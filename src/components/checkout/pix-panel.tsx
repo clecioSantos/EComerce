@@ -114,7 +114,7 @@ export function PixPanel({
             <input
               readOnly
               value={qrCode}
-              className="bg-muted h-9 flex-1 rounded-md border px-3 text-xs"
+              className="bg-muted h-9 min-w-0 flex-1 rounded-md border px-3 text-xs"
             />
             <Button type="button" variant="secondary" onClick={copy}>
               Copiar

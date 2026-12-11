@@ -645,8 +645,8 @@ export function CheckoutForm({
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
-      <form onSubmit={onSubmit} className="space-y-8">
+    <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <form onSubmit={onSubmit} className="min-w-0 space-y-8">
         <section className="space-y-4">
           <h2 className="text-lg font-semibold">Seus dados</h2>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -674,7 +674,7 @@ export function CheckoutForm({
         </section>
 
         {!digitalOnly ? (
-          <fieldset className="space-y-8">
+          <fieldset className="min-w-0 space-y-8">
             <section className="space-y-4">
               <h2 className="text-lg font-semibold">Endereço de entrega</h2>
 
@@ -774,7 +774,7 @@ export function CheckoutForm({
                           selectedId === option.id ? "border-foreground" : ""
                         }`}
                       >
-                        <span>
+                        <span className="min-w-0 break-words">
                           <span className="block font-medium">{option.label}</span>
                           {detail ? (
                             <span className="text-muted-foreground block text-xs">
@@ -782,7 +782,7 @@ export function CheckoutForm({
                             </span>
                           ) : null}
                         </span>
-                        <span className="font-medium">
+                        <span className="shrink-0 whitespace-nowrap font-medium">
                           {option.price === 0 ? "Grátis" : formatCurrency(option.price)}
                         </span>
                       </button>
@@ -1098,15 +1098,17 @@ export function CheckoutForm({
         </Button>
       </form>
 
-      <aside className="h-fit space-y-4 rounded-lg border p-5 lg:sticky lg:top-24">
+      <aside className="h-fit min-w-0 space-y-4 rounded-lg border p-5 lg:sticky lg:top-24">
         <h2 className="text-sm font-semibold">Resumo do pedido</h2>
         <ul className="space-y-3">
           {cart.items.map((item) => (
             <li key={item.id} className="flex justify-between gap-2 text-sm">
-              <span className="text-muted-foreground">
+              <span className="text-muted-foreground min-w-0 break-words">
                 {item.quantity}× {item.productName}
               </span>
-              <span>{formatCurrency(item.lineTotal)}</span>
+              <span className="shrink-0 whitespace-nowrap">
+                {formatCurrency(item.lineTotal)}
+              </span>
             </li>
           ))}
         </ul>
