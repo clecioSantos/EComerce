@@ -6,6 +6,7 @@ export interface GiftCardPdfInput {
   primaryColor: string;
   amount: number;
   token: string;
+  code: string;
   siteUrl: string;
   logo?: Uint8Array;
 }
@@ -116,13 +117,20 @@ export async function createGiftCardPdf(input: GiftCardPdfInput): Promise<Uint8A
     regular,
     470,
   );
-  text(`Código: ${input.token}`, 62, 104, 8, regular, 470);
+  text(`Código: ${input.code}`, 62, 99, 22, bold, 470);
   const qr = await doc.embedPng(
     await QRCode.toBuffer(url, { errorCorrectionLevel: "M", margin: 4, width: 600 }),
   );
   page.drawImage(qr, { x: 592, y: 157, width: 176, height: 176 });
   text("CONSULTAR CARTÃO", 604, 139, 11, bold, 164);
-  text(`Referência: ${input.token.slice(-12).toUpperCase()}`, 62, 76, 10, regular, 470);
+  text(
+    "Digite este código no checkout ou apresente o QR code na loja.",
+    62,
+    76,
+    10,
+    regular,
+    470,
+  );
   page.drawText(new URL(input.siteUrl).host, {
     x: 592,
     y: 76,

@@ -8,8 +8,12 @@ const mocks = vi.hoisted(() => ({
   find: vi.fn(),
   audit: vi.fn(),
   transaction: vi.fn(),
+  limit: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/modules/gift-cards/lookup-limit", () => ({
+  assertGiftCardCodeLookupAllowed: mocks.limit,
+}));
 vi.mock("@/lib/auth/dal", () => ({ requireAdmin: mocks.admin }));
 vi.mock("@/modules/settings/appearance", () => ({
   PUBLIC_STOREFRONT_STORE_ID: "legacy-store",
@@ -39,6 +43,28 @@ beforeEach(() => {
 });
 
 describe("gift card redemption authorization and atomicity", () => {
+  it("looks up a normalized ten-character code and returns the original token", async () => {
+    mocks.find.mockResolvedValue({
+      id: "card",
+      token,
+      code: "ABCD2345EF",
+      status: "ACTIVE",
+      amount: 10000,
+    });
+    await expect(checkoutGiftCard("abcd2-345ef")).resolves.toMatchObject({
+      token,
+      code: "ABCD2345EF",
+    });
+    expect(mocks.find).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { storeId: "legacy-store", code: "ABCD2345EF" } }),
+    );
+    expect(mocks.limit).toHaveBeenCalledOnce();
+  });
+  it("limits short-code probing before querying the database", async () => {
+    mocks.limit.mockRejectedValue(new Error("Muitas tentativas"));
+    await expect(checkoutGiftCard("ABCD2345EF")).rejects.toThrow("Muitas tentativas");
+    expect(mocks.find).not.toHaveBeenCalled();
+  });
   it("blocks non-admin physical redemption before any write", async () => {
     mocks.admin.mockRejectedValue(new Error("FORBIDDEN"));
     await expect(redeemGiftCard(token)).rejects.toThrow("FORBIDDEN");

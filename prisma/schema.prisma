@@ -714,6 +714,7 @@ model GiftCardSettings {
 }
 
 model GiftCard {
+  code String @unique @default(dbgenerated("public.new_gift_card_code()"))
   id String @id @default(cuid())
   storeId String
   store Store @relation(fields: [storeId], references: [id], onDelete: Restrict)

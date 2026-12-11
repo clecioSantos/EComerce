@@ -36,6 +36,7 @@ export async function GET(
       primaryColor: appearance.primaryColor,
       amount: card.amount,
       token,
+      code: card.code,
       siteUrl: getEnv().NEXT_PUBLIC_SITE_URL,
       logo,
     });

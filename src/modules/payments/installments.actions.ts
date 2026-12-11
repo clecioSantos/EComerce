@@ -11,7 +11,7 @@ import { getCardInstallmentQuotes } from "./installments.service";
 import { checkoutGiftCard } from "@/modules/gift-cards/redemption.service";
 import {
   giftCardDeduction,
-  giftCardTokenSchema,
+  giftCardCheckoutCodeSchema,
   giftCardsPurchaseTotal,
 } from "@/modules/gift-cards/rules";
 
@@ -41,7 +41,7 @@ export async function saveInstallmentSettingsAction(value: unknown) {
 }
 
 const quoteInput = z.object({
-  giftCardCode: giftCardTokenSchema.optional().nullable(),
+  giftCardCode: giftCardCheckoutCodeSchema.optional().nullable(),
   bin: z
     .string()
     .regex(/^\d{6,8}$/)

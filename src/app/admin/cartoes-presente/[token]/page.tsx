@@ -46,7 +46,10 @@ export default async function AdminGiftCardPage({
         >
           {GIFT_CARD_STATUS_LABELS[status]}
         </p>
-        <p className="text-sm">Referência: {card.token.slice(-12).toUpperCase()}</p>
+        <p className="text-sm">
+          Código do cartão:{" "}
+          <strong className="font-mono tracking-widest">{card.code}</strong>
+        </p>
         {!card.orderId && (
           <div className="space-y-2 text-sm">
             <p>Emitido presencialmente, sem cobrança online.</p>

@@ -93,4 +93,11 @@ describe("gift card validity", () => {
     expect(normalizeGiftCardCode(`https://loja.example/admin/${code}`)).toBe("");
     expect(normalizeGiftCardCode("a".repeat(12))).toBe("");
   });
+  it("accepts short codes without requiring uppercase or exact separator formatting", () => {
+    expect(normalizeGiftCardCode("ABCD2345EF")).toBe("ABCD2345EF");
+    expect(normalizeGiftCardCode(" abcd2-345ef ")).toBe("ABCD2345EF");
+    expect(normalizeGiftCardCode("abcd2 345ef")).toBe("ABCD2345EF");
+    for (const invalid of ["ABCD2345E", "ABCD2345EFG", "ABCD01IOEF"])
+      expect(normalizeGiftCardCode(invalid)).toBe("");
+  });
 });

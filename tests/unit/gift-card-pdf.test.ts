@@ -19,6 +19,7 @@ describe("gift card PDF", () => {
       primaryColor: "#202b35",
       amount: 15000,
       token,
+      code: "ABCD2345EF",
       siteUrl: "https://loja.example",
       logo,
     });

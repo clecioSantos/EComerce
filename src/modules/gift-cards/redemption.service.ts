@@ -3,12 +3,19 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { PUBLIC_STOREFRONT_STORE_ID as storeId } from "@/modules/settings/appearance";
-import { effectiveGiftCardStatus, giftCardTokenSchema } from "./rules";
+import { assertGiftCardCodeLookupAllowed } from "./lookup-limit";
+import {
+  effectiveGiftCardStatus,
+  giftCardCheckoutCodeSchema,
+  giftCardTokenSchema,
+} from "./rules";
 
-export async function checkoutGiftCard(token: string, idempotencyKey?: string | null) {
-  giftCardTokenSchema.parse(token);
+export async function checkoutGiftCard(value: string, idempotencyKey?: string | null) {
+  const code = giftCardCheckoutCodeSchema.parse(value);
+  const isToken = giftCardTokenSchema.safeParse(code).success;
+  if (!isToken) await assertGiftCardCodeLookupAllowed();
   const card = await prisma.giftCard.findFirst({
-    where: { storeId, token },
+    where: { storeId, ...(isToken ? { token: code } : { code }) },
     include: {
       order: { select: { status: true, paymentStatus: true } },
       redemptionOrder: { select: { idempotencyKey: true } },

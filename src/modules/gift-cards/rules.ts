@@ -53,6 +53,12 @@ export function validateGiftCardAmount(amount: number, settings: GiftCardSetting
 }
 
 export const giftCardTokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
+export const giftCardShortCodeSchema = z.string().regex(/^[A-HJ-NP-Z2-9]{10}$/);
+export const giftCardCheckoutCodeSchema = z
+  .string()
+  .max(600)
+  .transform(normalizeGiftCardCode)
+  .refine((value) => value !== "", "Informe o código do cartão de presente.");
 export const purchaseGiftCardSchema = z.object({
   amount: cents,
   issueKey: z.string().uuid(),
@@ -144,7 +150,10 @@ export function orderHasGiftCards(metadata: unknown): boolean {
 
 export function normalizeGiftCardCode(value: string): string {
   const code = value.trim();
-  if (giftCardTokenSchema.safeParse(code).success) return code;
+  const compact = code.replace(/[\s-]/g, "").toUpperCase();
+  if (giftCardShortCodeSchema.safeParse(compact).success) return compact;
+  if (giftCardTokenSchema.safeParse(code.toLowerCase()).success)
+    return code.toLowerCase();
   try {
     const parts = new URL(code).pathname.split("/").filter(Boolean);
     return parts.length === 2 &&

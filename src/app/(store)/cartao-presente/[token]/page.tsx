@@ -59,12 +59,12 @@ export default async function GiftCardPage({
               </Button>
               <Button
                 variant="outline"
-                render={<Link href={`/checkout?giftCard=${token}`} />}
+                render={<Link href={`/checkout?giftCard=${card.code}`} />}
               >
                 Usar no site
               </Button>
             </div>
-            <LabelledCode token={token} />
+            <LabelledCode code={card.code} />
           </>
         ) : null}
         {status === "USED" && card.usedAt ? (
@@ -103,7 +103,7 @@ export default async function GiftCardPage({
   );
 }
 
-function LabelledCode({ token }: { token: string }) {
+function LabelledCode({ code }: { code: string }) {
   return (
     <div className="space-y-2">
       <label htmlFor="gift-code" className="text-sm font-medium">
@@ -112,8 +112,8 @@ function LabelledCode({ token }: { token: string }) {
       <input
         id="gift-code"
         readOnly
-        value={token}
-        className="w-full rounded-md border px-3 py-2 font-mono text-xs"
+        value={code}
+        className="w-full rounded-md border px-3 py-2 font-mono text-lg font-semibold tracking-widest"
       />
       <p className="text-muted-foreground text-xs">
         Você também pode colar o link desta página no campo de cartão de presente do

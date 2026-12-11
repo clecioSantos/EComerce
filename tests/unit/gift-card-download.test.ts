@@ -27,6 +27,7 @@ beforeEach(() => {
   mocks.card.mockResolvedValue({
     status: "ACTIVE",
     amount: 10000,
+    code: "ABCD2345EF",
     order: { status: "PAID", paymentStatus: "PAID" },
   });
   mocks.pdf.mockResolvedValue(new Uint8Array([37, 80, 68, 70]));
@@ -38,6 +39,7 @@ describe("gift card PDF download eligibility", () => {
     mocks.card.mockResolvedValue({
       status: "ACTIVE",
       amount: 15000,
+      code: "ABCD2345EF",
       order: null,
       issuedById: "admin",
     });

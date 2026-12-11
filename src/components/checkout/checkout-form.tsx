@@ -206,6 +206,7 @@ export function CheckoutForm({
       const result = await validateCheckoutGiftCardAction(giftCardCode);
       if (result.ok && result.token && result.amount) {
         setGiftCard({ token: result.token, amount: result.amount });
+        if (result.code) setGiftCardCode(result.code);
         toast.success(
           "Cartão de presente aplicado. A disponibilidade será confirmada ao finalizar.",
         );
@@ -1030,7 +1031,9 @@ export function CheckoutForm({
                 setGiftCardCode(event.target.value);
                 setGiftCard(null);
               }}
-              placeholder="Cole o código ou link do PDF"
+              placeholder="Ex.: ABCD2345EF"
+              autoCapitalize="characters"
+              spellCheck={false}
               autoComplete="off"
             />
             <Button

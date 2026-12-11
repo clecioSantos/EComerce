@@ -6,6 +6,7 @@ import { addGiftCardToCart } from "./purchase.service";
 import { checkoutGiftCard } from "./redemption.service";
 import { normalizeGiftCardCode } from "./rules";
 import { issueManualGiftCard } from "./manual-issuance.service";
+import { GiftCardLookupLimitError } from "./lookup-limit";
 
 export async function issueManualGiftCardAction(input: unknown) {
   try {
@@ -29,10 +30,12 @@ export async function issueManualGiftCardAction(input: unknown) {
 
 export async function validateCheckoutGiftCardAction(value: string) {
   try {
-    const token = normalizeGiftCardCode(value);
-    const card = await checkoutGiftCard(token);
-    return { ok: true, token, amount: card.amount };
-  } catch {
+    const code = normalizeGiftCardCode(value);
+    const card = await checkoutGiftCard(code);
+    return { ok: true, token: card.token, code: card.code, amount: card.amount };
+  } catch (error) {
+    if (error instanceof GiftCardLookupLimitError)
+      return { ok: false, error: error.message };
     return {
       ok: false,
       error: "Cartão inválido, já utilizado ou reservado em outra compra.",

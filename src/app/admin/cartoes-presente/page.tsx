@@ -37,7 +37,7 @@ export default async function AdminGiftCardsPage() {
         <table className="w-full text-left text-sm">
           <thead>
             <tr>
-              <th className="p-4">Referência</th>
+              <th className="p-4">Código</th>
               <th className="p-4">Valor</th>
               <th className="p-4">Status</th>
               <th className="p-4">Emissão</th>
@@ -53,7 +53,7 @@ export default async function AdminGiftCardsPage() {
                     className="underline"
                     href={`/admin/cartoes-presente/${card.token}`}
                   >
-                    {card.token.slice(-12).toUpperCase()}
+                    {card.code}
                   </Link>
                 </td>
                 <td className="p-4 whitespace-nowrap">
