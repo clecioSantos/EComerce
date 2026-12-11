@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
+import { PDFDocument, PDFString, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import QRCode from "qrcode";
 
 export interface GiftCardPdfInput {
@@ -108,6 +108,16 @@ export async function createGiftCardPdf(input: GiftCardPdfInput): Promise<Uint8A
   );
   page.drawImage(qr, { x: 602, y: 198, width: 204, height: 204 });
   text("CONSULTAR CARTÃO", 638, 177, 10, bold, 168, dark);
+  page.drawRectangle({ x: 602, y: 108, width: 204, height: 42, color: brand });
+  text("USAR NA LOJA ONLINE", 620, 124, 12, bold, 168, ink);
+  const shopUrl = new URL(`/cartao-presente/${input.token}/usar`, input.siteUrl).href;
+  page.node.addAnnot(doc.context.register(doc.context.obj({
+    Type: "Annot",
+    Subtype: "Link",
+    Rect: [602, 108, 806, 150],
+    Border: [0, 0, 0],
+    A: { S: "URI", URI: PDFString.of(shopUrl) },
+  })));
   text(new URL(input.siteUrl).host, 602, 64, 11, regular, 204, dark);
   return doc.save();
 }

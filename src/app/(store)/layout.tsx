@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getStoreAppearance } from "@/modules/settings/appearance";
 import { StoreFooter } from "@/components/layout/store-footer";
 import { StoreHeader } from "@/components/layout/store-header";
+import { SelectedGiftCardNotice } from "@/components/layout/selected-gift-card-notice";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { getCartDTO } from "@/modules/cart/cart.service";
 import { getGiftCardSettings } from "@/modules/gift-cards/gift-card.service";
@@ -65,6 +66,7 @@ export default async function StoreLayout({ children }: LayoutProps<"/">) {
         appearance={appearance}
         giftCardsEnabled={giftCardSettings.enabled}
       />
+      <SelectedGiftCardNotice />
       <main className="flex-1">{children}</main>
       <StoreFooter appearance={appearance} giftCardsEnabled={giftCardSettings.enabled} />
     </div>

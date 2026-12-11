@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, it, expect, vi } from "vitest";
 import { calculatePricing } from "@/modules/pricing/engine";
-const m = vi.hoisted(() => ({ place: vi.fn(), push: vi.fn() }));
+const m = vi.hoisted(() => ({ place: vi.fn(), push: vi.fn(), clearGift: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: m.push, refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
@@ -12,6 +12,9 @@ vi.mock("@/modules/customers/address.actions", () => ({ createAddressAction: vi.
 vi.mock("@/modules/payments/cards.actions", () => ({ saveCardAction: vi.fn() }));
 vi.mock("@/modules/gift-cards/gift-card.actions", () => ({
   validateCheckoutGiftCardAction: vi.fn(),
+}));
+vi.mock("@/modules/gift-cards/selection.actions", () => ({
+  clearGiftCardSelectionAction: m.clearGift,
 }));
 vi.mock("./use-installments", () => ({
   useInstallments: () => ({ quotes: [], loading: false, hint: "", refresh: vi.fn() }),
@@ -39,6 +42,15 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.resetAllMocks();
+});
+it("aplica o cartão selecionado pelo link e permite removê-lo", async () => {
+  render(<CheckoutForm {...props} initialGiftCard={{ token: "a".repeat(64), code: "ABCD2345EF", amount: 15000 }} />);
+  expect(screen.getByText(/Cartão de .* aplicado/)).toBeInTheDocument();
+  expect(screen.getByDisplayValue("ABCD2345EF")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Remover" }));
+  await waitFor(() => expect(m.clearGift).toHaveBeenCalledOnce());
+  expect(screen.queryByText(/Cartão de .* aplicado/)).not.toBeInTheDocument();
+  expect(screen.queryByDisplayValue("ABCD2345EF")).not.toBeInTheDocument();
 });
 it("cliente autenticado não recebe campo de e-mail nem validação do preenchimento automático", () => {
   const { container } = render(<CheckoutForm {...props} />);

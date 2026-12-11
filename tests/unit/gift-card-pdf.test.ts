@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { PDFDocument } from "pdf-lib";
+import { PDFDict, PDFDocument, PDFName, PDFString } from "pdf-lib";
 import sharp from "sharp";
 import { createGiftCardPdf } from "@/modules/gift-cards/pdf";
 import QRCode from "qrcode";
@@ -27,6 +27,13 @@ describe("gift card PDF", () => {
     expect(pdf.getPageCount()).toBe(1);
     expect(pdf.getTitle()).toBe("Cartão de presente - Loja São João");
     expect(pdf.getPages()[0].getWidth()).toBe(842);
+    const annotations = pdf.getPages()[0].node.Annots()!;
+    const link = annotations.lookup(0, PDFDict);
+    const action = link.lookup(PDFName.of("A"), PDFDict);
+    expect(link.get(PDFName.of("Subtype"))?.toString()).toBe("/Link");
+    expect(action.lookup(PDFName.of("URI"), PDFString).decodeText()).toBe(
+      `https://loja.example/cartao-presente/${token}/usar`,
+    );
     expect(spy).toHaveBeenCalledWith(
       `https://loja.example/cartao-presente/${token}`,
       expect.objectContaining({ margin: 4 }),

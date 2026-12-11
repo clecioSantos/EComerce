@@ -12,6 +12,8 @@ Quando o cartão está ativo, o PDF contém nome da loja, logotipo configurado n
 
 O PDF usa a cor principal da loja como fundo e a cor de destaque nos detalhes, com contraste automático para fundos claros ou escuros. O layout exibe apenas marca, título, valor, código curto, QR de consulta e endereço da loja. As instruções de uso ficam nas telas de compra e checkout.
 
+O botão clicável **Usar na loja online** abre `/cartao-presente/[token]/usar`, valida a situação do cartão e redireciona para a vitrine. A seleção fica em cookie HttpOnly por até sete dias no mesmo navegador, permitindo escolher produtos antes de finalizar. O checkout consulta novamente a disponibilidade e aplica o valor automaticamente; a reserva e o consumo continuam ocorrendo apenas no fluxo de pedido e pagamento. Remover o cartão no checkout apaga a seleção. O QR code mantém sua função de consulta e validação presencial.
+
 ## Emissão presencial pelo administrador
 
 O botão **Criar cartão de presente**, no topo de `/admin/cartoes-presente`, abre um formulário de emissão presencial. O administrador pode usar um valor sugerido ou informar um valor entre R$ 1,00 e R$ 100.000,00, além de uma referência opcional do recebimento presencial.
@@ -44,6 +46,6 @@ As tabelas novas têm RLS habilitado e não dão acesso aos papéis públicos, `
 
 Os testes específicos cobrem configuração e limites, valores em centavos, uso integral/parcial até zerar o pedido, autorização administrativa, transições condicionais que bloqueiam reutilização, liberação de reserva, repetição idempotente do mesmo checkout e geração de PDF com o endereço exato do QR code.
 
-Validação atual: 569 testes aprovados e build de produção concluído. Os casos cobrem visibilidade dos links, carrinho de convidado, adição idempotente, pedido digital sem endereço/frete, pedido misto, emissão de um cartão pendente por unidade e ativação somente ao confirmar o pagamento. A emissão presencial tem testes de autorização administrativa, valores inválidos, criação ativa sem pagamento online, auditoria, repetição idempotente e resgate online/PDF sem pedido de compra. Os códigos curtos têm testes de normalização, consulta, resolução para reserva e limitação de tentativas. TypeScript e lint dos arquivos alterados não apresentaram erros. O PDF com código curto foi renderizado e inspecionado visualmente.
+Validação atual: 580 testes aprovados e build de produção concluído. Os casos cobrem visibilidade dos links, carrinho de convidado, adição idempotente, pedido digital sem endereço/frete, pedido misto, emissão de um cartão pendente por unidade e ativação somente ao confirmar o pagamento. A emissão presencial tem testes de autorização administrativa, valores inválidos, criação ativa sem pagamento online, auditoria, repetição idempotente e resgate online/PDF sem pedido de compra. Os códigos curtos têm testes de normalização, consulta, resolução para reserva e limitação de tentativas. TypeScript e lint dos arquivos alterados não apresentaram erros. O PDF com código curto foi renderizado e inspecionado visualmente.
 
 Uma checagem com navegador real adicionou o cartão ao carrinho de convidado, alterou a quantidade e abriu o checkout digital, conferindo a ausência de endereço e cálculo de frete. Nenhum pagamento foi efetuado; o carrinho temporário foi removido ao terminar.

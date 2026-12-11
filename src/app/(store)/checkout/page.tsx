@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { getEnv } from "@/lib/env";
 import { getCheckoutSummary } from "@/modules/checkout/checkout.service";
+import { getSelectedGiftCard } from "@/modules/gift-cards/selection";
 import { listCustomerAddresses } from "@/modules/customers/customer.service";
 import { listSavedCards } from "@/modules/payments/cards.service";
 import {
@@ -55,6 +56,10 @@ export default async function CheckoutPage({
     );
   }
 
+  const initialGiftCard = await getSelectedGiftCard(
+    typeof params.giftCard === "string" ? params.giftCard : undefined,
+  );
+
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8">
       <h1 className="mb-6 text-2xl font-bold tracking-tight">Checkout</h1>
@@ -80,6 +85,7 @@ export default async function CheckoutPage({
         </section>
       ) : null}
       <CheckoutForm
+        initialGiftCard={initialGiftCard}
         cart={summary.cart}
         pricing={summary.pricing}
         couponCode={summary.coupon?.code ?? null}

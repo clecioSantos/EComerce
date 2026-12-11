@@ -34,6 +34,7 @@ import type { PricingResult } from "@/modules/pricing/engine";
 import { isValidCep, onlyDigits } from "@/modules/shipping/schemas";
 import type { ShippingOption } from "@/modules/shipping/types";
 import { validateCheckoutGiftCardAction } from "@/modules/gift-cards/gift-card.actions";
+import { clearGiftCardSelectionAction } from "@/modules/gift-cards/selection.actions";
 import { giftCardDeduction, giftCardsPurchaseTotal } from "@/modules/gift-cards/rules";
 
 /** Gera uma chave idempotente por tentativa de checkout. */
@@ -108,6 +109,7 @@ export function CheckoutForm({
   paymentProvider,
   mercadoPagoEnvironment,
   mercadoPagoPublicKey,
+  initialGiftCard = null,
 }: {
   cart: CartDTO;
   /** Preços sem frete (o frete é somado no cliente conforme a seleção). */
@@ -120,6 +122,7 @@ export function CheckoutForm({
   paymentProvider: string;
   mercadoPagoEnvironment: "sandbox" | "production";
   mercadoPagoPublicKey: string | null;
+  initialGiftCard?: { token: string; code: string; amount: number } | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -127,9 +130,11 @@ export function CheckoutForm({
     cart.items.length > 0 && cart.items.every((item) => item.giftCardAmount != null);
   const [pending, startTransition] = useTransition();
   const [coupon, setCoupon] = useState(couponCode ?? "");
-  const [giftCardCode, setGiftCardCode] = useState(searchParams.get("giftCard") ?? "");
+  const [giftCardCode, setGiftCardCode] = useState(
+    initialGiftCard?.code ?? searchParams.get("giftCard") ?? "",
+  );
   const [giftCard, setGiftCard] = useState<{ token: string; amount: number } | null>(
-    null,
+    initialGiftCard,
   );
   const [checkingGiftCard, setCheckingGiftCard] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<FormValues["paymentMethod"]>("PIX");
@@ -1055,9 +1060,15 @@ export function CheckoutForm({
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => {
+                onClick={async () => {
                   setGiftCard(null);
                   setGiftCardCode("");
+                  await clearGiftCardSelectionAction();
+                  if (searchParams.has("giftCard")) {
+                    const params = new URLSearchParams(searchParams.toString());
+                    params.delete("giftCard");
+                    router.replace(`/checkout${params.size ? `?${params}` : ""}`);
+                  }
                 }}
               >
                 Remover

@@ -59,7 +59,7 @@ export default async function GiftCardPage({
               </Button>
               <Button
                 variant="outline"
-                render={<Link href={`/checkout?giftCard=${card.code}`} />}
+                render={<a href={`/cartao-presente/${token}/usar`} />}
               >
                 Usar no site
               </Button>
